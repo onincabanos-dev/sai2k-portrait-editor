@@ -145,6 +145,46 @@
   regionResult.textContent = "Select a decoded player, then scan lower-portrait color regions. This test does not edit pixels.";
   sampleResult.insertAdjacentElement("afterend", regionButton);
   regionButton.insertAdjacentElement("afterend", regionResult);
+
+  // Region inspector: read-only measurements for each of the eight largest candidates.
+  const regionInspector = document.createElement("div");
+  regionInspector.style.marginTop = "10px";
+  regionInspector.hidden = true;
+  const regionLabel = document.createElement("label");
+  regionLabel.className = "field-label";
+  regionLabel.textContent = "INSPECT CANDIDATE REGION";
+  const regionSelect = document.createElement("select");
+  regionSelect.className = "text-field";
+  regionSelect.setAttribute("aria-label", "Select candidate region");
+  const regionDetails = document.createElement("p");
+  regionDetails.className = "file-info";
+  regionDetails.textContent = "Run the candidate scan to inspect region measurements.";
+  regionInspector.append(regionLabel, regionSelect, regionDetails);
+  regionResult.insertAdjacentElement("afterend", regionInspector);
+  let inspectedRegions = [];
+  function showRegionDetails() {
+    const index = Number(regionSelect.value);
+    const r = inspectedRegions[index];
+    if (!r) {
+      regionDetails.textContent = "No region selected.";
+      return;
+    }
+    const boxWidth = r.maxX - r.minX + 1;
+    const boxHeight = r.maxY - r.minY + 1;
+    const boxArea = boxWidth * boxHeight;
+    const density = boxArea ? (r.count / boxArea * 100).toFixed(1) : "0.0";
+    regionDetails.textContent =
+      "REGION #" + (index + 1) +
+      " · pixels: " + r.count.toLocaleString() +
+      " · average RGB: (" + r.r + ", " + r.g + ", " + r.b + ")" +
+      " · bounds: (" + r.minX + ", " + r.minY + ")–(" + r.maxX + ", " + r.maxY + ")" +
+      " · box: " + boxWidth + " × " + boxHeight +
+      " · box fill: " + density + "%" +
+      " · center: (" + Math.round((r.minX + r.maxX) / 2) + ", " + Math.round((r.minY + r.maxY) / 2) + ")" +
+      ". Measurements only; not a confirmed jersey classification.";
+  }
+  regionSelect.addEventListener("change", showRegionDetails);
+
   const candidateMapButton = document.getElementById("candidateMapButton");
   const candidateMapCanvas = document.getElementById("candidateMapCanvas");
   let candidateMapVisible = false;
@@ -261,6 +301,16 @@
         }
       }
       regions.sort((a, b) => b.count - a.count);
+      inspectedRegions = regions.slice(0, 8);
+      regionSelect.replaceChildren();
+      inspectedRegions.forEach((region, index) => {
+        const option = document.createElement("option");
+        option.value = String(index);
+        option.textContent = "Region #" + (index + 1) + " · " + region.count.toLocaleString() + " px";
+        regionSelect.append(option);
+      });
+      regionInspector.hidden = inspectedRegions.length === 0;
+      showRegionDetails();
       const largest = regions.slice(0, 8).map((r, i) =>
         (i + 1) + ". " + r.count + " px · RGB(" + r.r + "," + r.g + "," + r.b + ") · bounds (" +
         r.minX + "," + r.minY + ")–(" + r.maxX + "," + r.maxY + ")"
