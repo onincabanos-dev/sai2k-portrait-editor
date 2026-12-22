@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#090b10">
   <title>SAI2K Portrait Editor</title>
-  <link rel="stylesheet" href="style.css?v=editionselect1">
+  <link rel="stylesheet" href="style.css?v=texturediag1">
 </head>
 <body>
   <header class="topbar">
@@ -66,6 +66,15 @@
       <div class="jersey-controls">
         <div class="record-selection-status" id="playerRecordStatus">Select a player portrait above, then choose one jersey source below.</div>
         <div class="jersey-target-preview"><strong id="jerseyTargetTitle">NO TARGET PLAYER SELECTED</strong><canvas id="jerseyTargetCanvas" width="256" height="256" aria-label="Selected player portrait"></canvas><p class="hint">Selected player portrait · preview only</p></div>
+        <div class="texture-diagnostic">
+          <strong>TEXTURE MAPPING · STEP 01</strong>
+          <p class="hint">Analyze the selected decoded portrait before attempting any jersey edits.</p>
+          <div class="actions">
+            <button type="button" class="secondary-button" id="analyzeTexture">Analyze portrait texture</button>
+            <button type="button" class="secondary-button" id="downloadDecodedPortrait">Export decoded PNG</button>
+          </div>
+          <p id="textureAnalysisResult" class="file-info">No texture analysis run yet. Select a player portrait first.</p>
+        </div>
         <div class="jersey-mode-heading">CHOOSE JERSEY SOURCE</div>
         <div class="jersey-mode-options" role="radiogroup" aria-label="Jersey source">
           <button type="button" class="jersey-mode active" id="pngMode" role="radio" aria-checked="true">
@@ -100,7 +109,7 @@
   <footer>SAI2K · Fan-made community project · Not affiliated with 2K or the NBA</footer>
   <script src="app.js"></script>
   <script src="cdf-reader.js?v=portraitindex1"></script>
-  <script src="jersey-editor.js?v=editionselect1"></script>
+  <script src="jersey-editor.js?v=texturediag1"></script>
   <script src="portrait-engine.js?v=lazyfix2"></script>
 </body>
 </html>
