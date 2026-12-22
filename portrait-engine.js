@@ -54,6 +54,7 @@ function peShow(){
    await loadThumb(item);
    const target=pe('selectedPlayerCanvas'),ctx=target.getContext('2d');target.width=target.height=256;ctx.clearRect(0,0,256,256);ctx.drawImage(canvas,0,0);
    pe('selectedPlayerCode').textContent='PLAYER CODE '+p.code;pe('selectedPlayerPreview').hidden=false;
+   const recordStatus=pe('playerRecordStatus');if(recordStatus){recordStatus.textContent='TARGET PLAYER SELECTED · '+p.code+'. Choose an NBA team and import a jersey reference below.';recordStatus.dataset.playerCode=p.code;}
    pe('selectedPlayerPreview').scrollIntoView({behavior:'smooth',block:'center'});
    pe('playerCodeStatus').textContent='Ready · '+pePlayers.length.toLocaleString()+' player-code portraits indexed. Original CDF unchanged.';
   }catch(err){pe('playerCodeStatus').textContent='Could not decode '+p.code+': '+err.message;}};
