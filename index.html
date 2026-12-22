@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#090b10">
   <title>SAI2K Portrait Editor</title>
-  <link rel="stylesheet" href="style.css?v=sourcechoice1">
+  <link rel="stylesheet" href="style.css?v=editionselect1">
 </head>
 <body>
   <header class="topbar">
@@ -84,6 +84,8 @@
         <div id="teamSourcePanel" class="jersey-source-panel" hidden>
           <label class="field-label" for="jerseyTeam">NBA TEAM</label>
           <select id="jerseyTeam" class="text-field"><option value="">Select NBA team…</option></select>
+          <label class="field-label" for="jerseyEdition">JERSEY EDITION</label>
+          <select id="jerseyEdition" class="text-field"><option value="association">Association Edition · White</option><option value="icon">Icon Edition · Team Color</option></select>
           <p id="teamJerseyInfo" class="file-info">No team selected</p>
         </div>
       </div>
@@ -98,7 +100,7 @@
   <footer>SAI2K · Fan-made community project · Not affiliated with 2K or the NBA</footer>
   <script src="app.js"></script>
   <script src="cdf-reader.js?v=portraitindex1"></script>
-  <script src="jersey-editor.js?v=sourcechoice1"></script>
+  <script src="jersey-editor.js?v=editionselect1"></script>
   <script src="portrait-engine.js?v=lazyfix2"></script>
 </body>
 </html>
