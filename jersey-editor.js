@@ -1,11 +1,9 @@
 (() => {
-  const codeInput = document.getElementById("playerCode");
   const teamSelect = document.getElementById("jerseyTeam");
   const jerseyInput = document.getElementById("jerseyInput");
   const jerseyPreview = document.getElementById("jerseyPreview");
   const jerseyEmpty = document.getElementById("jerseyEmpty");
   const jerseyInfo = document.getElementById("jerseyInfo");
-  const targetInfo = document.getElementById("targetInfo");
   const teams = [
     "Atlanta Hawks","Boston Celtics","Brooklyn Nets","Charlotte Hornets","Chicago Bulls",
     "Cleveland Cavaliers","Dallas Mavericks","Denver Nuggets","Detroit Pistons","Golden State Warriors",
@@ -20,10 +18,6 @@
     option.textContent = team;
     teamSelect.append(option);
   }
-  codeInput.addEventListener("input", () => {
-    const code = codeInput.value.trim();
-    targetInfo.textContent = code ? "Target player code: " + code + " · code will be retained in the intended workflow." : "Enter a player code, for example 0738.";
-  });
   teamSelect.addEventListener("change", () => {
     jerseyInfo.textContent = teamSelect.value ? "Selected jersey team: " + teamSelect.value : "No team selected";
   });
