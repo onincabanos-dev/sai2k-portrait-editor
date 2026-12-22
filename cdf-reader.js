@@ -20,6 +20,29 @@ async function inflateZlib(bytes) {
 }
 function formatCount(n) { return n.toLocaleString(); }
 
+function enableMetadataDownload(file, metadataSamples, bytesLength, scanStatus) {
+  if (!metadataDownload || metadataSamples.length === 0) return;
+  metadataDownload.disabled = false;
+  metadataDownload.onclick = () => {
+    const report = {
+      format: "SAI2K CDF metadata diagnostic",
+      fileName: file.name,
+      fileSize: bytesLength,
+      scanStatus,
+      metadataRecordCount: metadataSamples.length,
+      note: "Raw 240-byte metadata records only. A partial report may omit records after a scan error. Player-code mapping is not yet established.",
+      metadataRecords: metadataSamples
+    };
+    const blob = new Blob([JSON.stringify(report)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "sai2k-cdf-metadata-diagnostic.json";
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+}
+
 cdfInput.addEventListener("change", async () => {
   const file = cdfInput.files && cdfInput.files[0];
   if (!file) return;
@@ -27,17 +50,22 @@ cdfInput.addEventListener("change", async () => {
   cdfProgress.textContent = "Parsing CDF record headers and validating compressed records locally. Do not close this page.";
   cdfResults.replaceChildren();
   extractList.replaceChildren();
-  if (metadataDownload) metadataDownload.disabled = true;
+  if (metadataDownload) {
+    metadataDownload.disabled = true;
+    metadataDownload.onclick = null;
+  }
+  const metadataSamples = [];
+  let scannedBytesLength = file.size;
 
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
+    scannedBytesLength = bytes.length;
     const counts = new Map();
     const sizes = new Map();
     let offset = 0, recordCount = 0, decompressedTotal = 0;
     let metadataCount = 0, textureCount = 0, paired = 0, failures = 0;
     let previousWasMetadata = false;
     let firstRecords = [];
-    const metadataSamples = [];
     while (offset < bytes.length) {
       if (offset + 16 > bytes.length) throw new Error("Incomplete record header at byte " + offset);
       if (bytes[offset] !== 0x5a || bytes[offset+1] !== 0x4c || bytes[offset+2] !== 0x49 || bytes[offset+3] !== 0x42) {
@@ -94,32 +122,22 @@ cdfInput.addEventListener("change", async () => {
     sample.className = "hint";
     sample.textContent = "First records: " + firstRecords.map(x => "#" + x.index + " " + x.kind + " · type " + x.recordType + " · offset " + x.offset).join(" | ");
     extractList.append(sample);
-    if (metadataDownload) {
-      metadataDownload.disabled = metadataSamples.length === 0;
-      metadataDownload.onclick = () => {
-        const report = {
-          format: "SAI2K CDF metadata diagnostic",
-          fileName: file.name,
-          fileSize: bytes.length,
-          metadataRecordCount: metadataSamples.length,
-          note: "Raw 240-byte metadata records only. Player-code mapping is not yet established.",
-          metadataRecords: metadataSamples
-        };
-        const blob = new Blob([JSON.stringify(report)], { type: "application/json" });
-        const url = URL.createObjectURL(blob);
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = "sai2k-cdf-metadata-diagnostic.json";
-        link.click();
-        setTimeout(() => URL.revokeObjectURL(url), 1000);
-      };
-    }
+    enableMetadataDownload(file, metadataSamples, bytes.length, "complete");
+
 
     cdfProgress.textContent = failures === 0
       ? "CDF record parsing and zlib validation complete. No records were modified. Player-code mapping and texture decoding are still under investigation."
       : "Parsing stopped because a record failed validation. No CDF data was modified.";
   } catch (err) {
-    cdfProgress.textContent = "Parser stopped safely: " + err.message + " No CDF data was modified.";
+    const message = "Parser stopped safely: " + err.message + " No CDF data was modified.";
+    cdfProgress.textContent = message;
     addResult("Inspection incomplete: " + err.message);
+    enableMetadataDownload(file, metadataSamples, scannedBytesLength, "partial: " + err.message);
+    if (metadataSamples.length === 0 && metadataDownload) {
+      metadataDownload.disabled = true;
+      cdfProgress.textContent += " No metadata records were collected before the error.";
+    } else if (metadataSamples.length > 0) {
+      cdfProgress.textContent += " A partial metadata diagnostic is available below.";
+    }
   }
 });
