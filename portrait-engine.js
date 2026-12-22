@@ -38,6 +38,8 @@ function peRender(bytes,canvas){
 let pePlayers=[];
 let peFileBytes=null;
 let peShowVersion=0;
+let pePage=0;
+const pePageSize=50;
 async function peDecodeInto(p,canvas){
  const payload=await peInflatePadded(peFileBytes.subarray(p.offset+16,p.offset+p.size),87408);
  peRender(payload,canvas);
@@ -45,9 +47,18 @@ async function peDecodeInto(p,canvas){
 async function peShow(){
  const version=++peShowVersion;
  const query=(pe('playerCodeSearch').value||'').trim().toLowerCase(),matches=pePlayers.filter(p=>!query||p.code.includes(query));
- pe('playerCodeCount').textContent=matches.length+' player portrait(s)';const list=pe('playerPortraitList');list.replaceChildren();
+ const pageCount=Math.max(1,Math.ceil(matches.length/pePageSize));pePage=Math.min(pePage,pageCount-1);
+ const start=pePage*pePageSize,visible=matches.slice(start,start+pePageSize);
+ pe('playerCodeCount').textContent=matches.length+' player portrait(s) · showing '+(matches.length?start+1:0)+'–'+Math.min(start+pePageSize,matches.length);
+ const list=pe('playerPortraitList');list.replaceChildren();
+ let nav=pe('portraitPagination');if(!nav){nav=document.createElement('div');nav.id='portraitPagination';nav.style.cssText='display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;margin:12px 0;';list.parentNode.insertBefore(nav,list);}
+ nav.replaceChildren();
+ const back=document.createElement('button');back.type='button';back.textContent='← Back';back.disabled=pePage===0;back.onclick=()=>{pePage--;peShow().catch(err=>pe('playerCodeStatus').textContent='Player list error: '+err.message);};
+ const pageLabel=document.createElement('span');pageLabel.textContent='Page '+(pePage+1)+' of '+pageCount;
+ const next=document.createElement('button');next.type='button';next.textContent='Next →';next.disabled=pePage>=pageCount-1;next.onclick=()=>{pePage++;peShow().catch(err=>pe('playerCodeStatus').textContent='Player list error: '+err.message);};
+ nav.append(back,pageLabel,next);
  const cards=[];
- for(const p of matches.slice(0,60)){
+ for(const p of visible){
   const card=document.createElement('button');card.type='button';card.className='portrait-result';
   const canvas=document.createElement('canvas');canvas.width=canvas.height=256;
   const label=document.createElement('span');label.textContent='LOADING · PLAYER CODE '+p.code;
@@ -73,9 +84,8 @@ async function peShow(){
  async function worker(){while(cursor<cards.length&&version===peShowVersion){const item=cards[cursor++];try{await loadThumb(item);}catch(err){}}}
  await Promise.all(Array.from({length:Math.min(3,cards.length)},worker));
  if(version!==peShowVersion)return;
- if(matches.length>60){const note=document.createElement('p');note.className='hint';note.textContent='Showing first 60 matches. Refine your search.';list.append(note);}
 }
-pe('playerCodeSearch').addEventListener('input',()=>{peShow().catch(err=>{pe('playerCodeStatus').textContent='Player list error: '+err.message;});});
+pe('playerCodeSearch').addEventListener('input',()=>{pePage=0;peShow().catch(err=>{pe('playerCodeStatus').textContent='Player list error: '+err.message;});});
 window.addEventListener('sai2k:cdf-ready',async ev=>{
  const file=ev.detail&&ev.detail.file;if(!file)return;pe('playerCodeStatus').textContent='Reading metadata and portrait textures…';pe('playerCodeSearch').disabled=true;pe('playerPortraitList').replaceChildren();pePlayers=[];
  try{
