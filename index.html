@@ -64,27 +64,41 @@
     <section class="jersey-panel">
       <div class="editor-head"><div><h2>JERSEY EDITOR · V3</h2><p class="muted">Choose the target player and the team jersey reference.</p></div><span class="status">V3 PREVIEW</span></div>
       <div class="jersey-controls">
-        <div class="record-selection-status" id="playerRecordStatus">Player-code search and decoded portrait preview are now available above. Jersey painting and CDF export are still in development.</div>
+        <div class="record-selection-status" id="playerRecordStatus">Select a player portrait above, then choose one jersey source below.</div>
         <div class="jersey-target-preview"><strong id="jerseyTargetTitle">NO TARGET PLAYER SELECTED</strong><canvas id="jerseyTargetCanvas" width="256" height="256" aria-label="Selected player portrait"></canvas><p class="hint">Selected player portrait · preview only</p></div>
-        <label class="field-label" for="jerseyTeam">JERSEY TEAM</label>
-        <select id="jerseyTeam" class="text-field"><option value="">Select NBA team…</option></select>
-        <p class="hint">Import a PNG/JPG jersey image as the visual reference.</p>
-        <label class="file-button" for="jerseyInput">＋ Import Jersey PNG / JPG</label>
-        <input id="jerseyInput" type="file" accept="image/png,image/jpeg" hidden>
-        <p id="jerseyInfo" class="file-info">No jersey reference selected</p>
+        <div class="jersey-mode-heading">CHOOSE JERSEY SOURCE</div>
+        <div class="jersey-mode-options" role="radiogroup" aria-label="Jersey source">
+          <button type="button" class="jersey-mode active" id="pngMode" role="radio" aria-checked="true">
+            <strong>01 · PNG REFERENCE</strong><span>Upload your own jersey PNG or JPG.</span>
+          </button>
+          <button type="button" class="jersey-mode" id="teamMode" role="radio" aria-checked="false">
+            <strong>02 · SELECT TEAM</strong><span>Choose from the 30 NBA teams.</span>
+          </button>
+        </div>
+        <div id="pngSourcePanel" class="jersey-source-panel">
+          <label class="field-label" for="jerseyInput">JERSEY IMAGE</label>
+          <label class="file-button" for="jerseyInput">＋ Import Jersey PNG / JPG</label>
+          <input id="jerseyInput" type="file" accept="image/png,image/jpeg" hidden>
+          <p id="jerseyInfo" class="file-info">No jersey reference selected</p>
+        </div>
+        <div id="teamSourcePanel" class="jersey-source-panel" hidden>
+          <label class="field-label" for="jerseyTeam">NBA TEAM</label>
+          <select id="jerseyTeam" class="text-field"><option value="">Select NBA team…</option></select>
+          <p id="teamJerseyInfo" class="file-info">No team selected</p>
+        </div>
       </div>
       <div class="jersey-preview-wrap">
-        <div id="jerseyEmpty" class="hint">Jersey reference preview</div>
+        <div id="jerseyEmpty" class="hint">Selected jersey source preview</div>
         <img id="jerseyPreview" alt="Selected jersey reference" hidden>
       </div>
-      <p class="v3-warning"><strong>V3 status:</strong> Player-code lookup and portrait decoding are implemented in read-only preview mode. Jersey painting, texture encoding, and rebuilding PORTRAIT.CDF are not yet enabled. The original CDF remains untouched.</p>
+      <p class="v3-warning"><strong>Preview stage:</strong> You can choose either a custom PNG/JPG reference or an NBA team. Jersey texture replacement and PORTRAIT.CDF export are not enabled yet. The original CDF remains untouched.</p>
     </section>
     <section class="notice"><strong>Development note</strong><p>V3.1 parses ZLIB record headers and validates compressed records. Player-code mapping and 256×256 portrait decoding use the SAI2K portrait decoding engine in read-only mode. It does not modify or rebuild the original CDF.</p></section>
   </main>
   <footer>SAI2K · Fan-made community project · Not affiliated with 2K or the NBA</footer>
   <script src="app.js"></script>
   <script src="cdf-reader.js?v=portraitindex1"></script>
-  <script src="jersey-editor.js"></script>
+  <script src="jersey-editor.js?v=sourcechoice1"></script>
   <script src="portrait-engine.js?v=lazyfix2"></script>
 </body>
 </html>
