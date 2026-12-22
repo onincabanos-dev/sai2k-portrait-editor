@@ -94,6 +94,45 @@
   const exportButton = document.getElementById("downloadDecodedPortrait");
   const analysisResult = document.getElementById("textureAnalysisResult");
 
+  // Local pixel sampler: lets the user inspect RGBA values without uploading the PNG.
+  const sampleButton = document.createElement("button");
+  sampleButton.type = "button";
+  sampleButton.className = "secondary-button";
+  sampleButton.textContent = "Sample pixel on portrait";
+  sampleButton.style.marginTop = "8px";
+  const sampleResult = document.createElement("p");
+  sampleResult.className = "file-info";
+  sampleResult.textContent = "Pixel sampler is off. Select a player, then turn it on and tap a point on the portrait.";
+  analysisResult.insertAdjacentElement("afterend", sampleButton);
+  sampleButton.insertAdjacentElement("afterend", sampleResult);
+  let sampling = false;
+  sampleButton.addEventListener("click", () => {
+    const selected = document.getElementById("selectedPlayerPreview");
+    if (selected.hidden) {
+      sampleResult.textContent = "Select a decoded player portrait first.";
+      return;
+    }
+    sampling = !sampling;
+    sampleButton.textContent = sampling ? "Stop pixel sampling" : "Sample pixel on portrait";
+    sampleResult.textContent = sampling
+      ? "SAMPLING ON · Tap a point on the decoded portrait above."
+      : "Pixel sampler stopped.";
+  });
+  const sampleCanvas = document.getElementById("selectedPlayerCanvas");
+  sampleCanvas.style.touchAction = "manipulation";
+  sampleCanvas.addEventListener("pointerdown", (event) => {
+    if (!sampling) return;
+    const rect = sampleCanvas.getBoundingClientRect();
+    const x = Math.max(0, Math.min(sampleCanvas.width - 1, Math.floor((event.clientX - rect.left) / rect.width * sampleCanvas.width)));
+    const y = Math.max(0, Math.min(sampleCanvas.height - 1, Math.floor((event.clientY - rect.top) / rect.height * sampleCanvas.height)));
+    try {
+      const pixel = sampleCanvas.getContext("2d", { willReadFrequently: true }).getImageData(x, y, 1, 1).data;
+      sampleResult.textContent = "Pixel (" + x + ", " + y + ") · R " + pixel[0] + " · G " + pixel[1] + " · B " + pixel[2] + " · A " + pixel[3] + (pixel[3] === 0 ? " · transparent" : pixel[3] < 255 ? " · translucent" : " · opaque");
+    } catch (error) {
+      sampleResult.textContent = "Could not sample this pixel: " + error.message;
+    }
+  });
+
   analyzeButton.addEventListener("click", () => {
     const canvas = document.getElementById("selectedPlayerCanvas");
     const selected = document.getElementById("selectedPlayerPreview");
