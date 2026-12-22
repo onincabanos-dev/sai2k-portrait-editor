@@ -126,6 +126,9 @@ cdfInput.addEventListener("change", async () => {
       } catch (err) {
         failures++;
         failedRecord = {
+          decompressionErrorName: err && err.name ? err.name : "UnknownError",
+          decompressionErrorMessage: err && err.message ? err.message : String(err),
+          decompressionErrorStack: err && err.stack ? String(err.stack).slice(0, 1800) : "",
           recordIndex: recordCount,
           offset,
           recordType,
