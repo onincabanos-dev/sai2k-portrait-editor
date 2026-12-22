@@ -15,8 +15,31 @@ function addResult(text) {
 }
 async function inflateZlib(bytes) {
   if (typeof DecompressionStream === "undefined") throw new Error("This browser does not support local zlib decompression.");
-  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate"));
-  return new Uint8Array(await new Response(stream).arrayBuffer());
+  // Read the decompressor stream directly. Avoid wrapping it in Response(),
+  // which can surface a generic "Failed to fetch" error on some mobile browsers.
+  const decompressor = new DecompressionStream("deflate");
+  const writer = decompressor.writable.getWriter();
+  const reader = decompressor.readable.getReader();
+  const chunks = [];
+  let total = 0;
+  const reading = (async () => {
+    while (true) {
+      const part = await reader.read();
+      if (part.done) break;
+      chunks.push(part.value);
+      total += part.value.length;
+    }
+  })();
+  await writer.write(bytes);
+  await writer.close();
+  await reading;
+  const output = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) {
+    output.set(chunk, offset);
+    offset += chunk.length;
+  }
+  return output;
 }
 function formatCount(n) { return n.toLocaleString(); }
 function bytesToBase64(bytes) {
