@@ -27,3 +27,8 @@
 .texture-diagnostic>strong{font-size:11px;letter-spacing:1px;color:#a9c7ff}
 .texture-diagnostic .actions{margin-top:2px}
 .texture-diagnostic .file-info{margin:4px 0 0;padding-top:10px;line-height:1.6}
+
+
+.cloud-ai-panel{margin-top:18px;background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:20px}
+.cloud-ai-panel .actions{margin-top:12px}
+.cloud-ai-panel .file-info{line-height:1.6;overflow-wrap:anywhere}
