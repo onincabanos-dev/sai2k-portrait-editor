@@ -133,6 +133,78 @@
     }
   });
 
+  // Heuristic blue-region scan: reports connected blue-dominant pixel clusters without editing the portrait.
+  const regionButton = document.createElement("button");
+  regionButton.type = "button";
+  regionButton.className = "secondary-button";
+  regionButton.textContent = "Analyze color regions";
+  regionButton.style.marginTop = "8px";
+  const regionResult = document.createElement("p");
+  regionResult.className = "file-info";
+  regionResult.textContent = "Run this after selecting a decoded portrait to locate connected blue-dominant regions.";
+  sampleResult.insertAdjacentElement("afterend", regionButton);
+  regionButton.insertAdjacentElement("afterend", regionResult);
+
+  regionButton.addEventListener("click", () => {
+    const canvas = document.getElementById("selectedPlayerCanvas");
+    const selected = document.getElementById("selectedPlayerPreview");
+    if (selected.hidden) {
+      regionResult.textContent = "Select a decoded player portrait first.";
+      return;
+    }
+    try {
+      const w = canvas.width, h = canvas.height;
+      const data = canvas.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, w, h).data;
+      const mask = new Uint8Array(w * h);
+      let candidateCount = 0;
+      for (let i = 0; i < w * h; i++) {
+        const k = i * 4, r = data[k], g = data[k + 1], b = data[k + 2], a = data[k + 3];
+        if (a > 8 && b >= 65 && b > r * 1.3 && b > g * 1.12) {
+          mask[i] = 1;
+          candidateCount++;
+        }
+      }
+      const seen = new Uint8Array(w * h);
+      const queue = new Int32Array(w * h);
+      const regions = [];
+      for (let start = 0; start < mask.length; start++) {
+        if (!mask[start] || seen[start]) continue;
+        let head = 0, tail = 0, minX = w, minY = h, maxX = 0, maxY = 0, sumX = 0, sumY = 0;
+        seen[start] = 1;
+        queue[tail++] = start;
+        while (head < tail) {
+          const idx = queue[head++], x = idx % w, y = Math.floor(idx / w);
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+          sumX += x; sumY += y;
+          const neighbors = [idx - 1, idx + 1, idx - w, idx + w];
+          for (let n = 0; n < 4; n++) {
+            const ni = neighbors[n];
+            if (ni < 0 || ni >= mask.length) continue;
+            if ((n === 0 && x === 0) || (n === 1 && x === w - 1)) continue;
+            if (mask[ni] && !seen[ni]) {
+              seen[ni] = 1;
+              queue[tail++] = ni;
+            }
+          }
+        }
+        if (tail >= 4) regions.push({ count: tail, minX, minY, maxX, maxY, cx: sumX / tail, cy: sumY / tail });
+      }
+      regions.sort((a, b) => b.count - a.count);
+      const largest = regions.slice(0, 6).map((r, i) =>
+        (i + 1) + ". " + r.count + " px · bounds (" + r.minX + "," + r.minY + ")–(" + r.maxX + "," + r.maxY + ") · center (" + r.cx.toFixed(1) + "," + r.cy.toFixed(1) + ")"
+      );
+      regionResult.textContent = "BLUE-DOMINANT PIXEL SCAN · " + candidateCount.toLocaleString() +
+        " candidate pixels · " + regions.length + " connected regions (4-neighbor, regions under 4 px omitted)." +
+        (largest.length ? " Largest regions: " + largest.join(" | ") : " No connected blue regions found.") +
+        " Heuristic only: blue pixels may be jersey, background, shadows, or graphics; no pixels were changed.";
+    } catch (error) {
+      regionResult.textContent = "Color-region analysis failed: " + error.message;
+    }
+  });
+
   analyzeButton.addEventListener("click", () => {
     const canvas = document.getElementById("selectedPlayerCanvas");
     const selected = document.getElementById("selectedPlayerPreview");
