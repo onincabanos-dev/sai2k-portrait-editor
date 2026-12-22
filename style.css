@@ -21,3 +21,9 @@
 @media(max-width:480px){.jersey-mode-options{grid-template-columns:1fr}}
 
 .jersey-edition-note{font-size:12px;color:var(--muted)}
+
+
+.texture-diagnostic{display:grid;gap:8px;margin-top:14px;padding:13px;border:1px solid var(--line);border-radius:9px;background:var(--panel2)}
+.texture-diagnostic>strong{font-size:11px;letter-spacing:1px;color:#a9c7ff}
+.texture-diagnostic .actions{margin-top:2px}
+.texture-diagnostic .file-info{margin:4px 0 0;padding-top:10px;line-height:1.6}
