@@ -46,6 +46,7 @@ async function peDecodeInto(p,canvas){
 }
 async function peShow(){
  const version=++peShowVersion;
+ if(peThumbObserver){peThumbObserver.disconnect();peThumbObserver=null;}
  const query=(pe('playerCodeSearch').value||'').trim().toLowerCase(),matches=pePlayers.filter(p=>!query||p.code.includes(query));
  const pageCount=Math.max(1,Math.ceil(matches.length/pePageSize));pePage=Math.min(pePage,pageCount-1);
  const start=pePage*pePageSize,visible=matches.slice(start,start+pePageSize);
@@ -79,10 +80,17 @@ async function peShow(){
    catch(err){item.label.textContent='PREVIEW ERROR · '+item.p.code;item.card.title=err.message;throw err;}})();
   return item.promise;
  }
- // Decode search results immediately; no tap or scrolling is required.
- let cursor=0;
- async function worker(){while(cursor<cards.length&&version===peShowVersion){const item=cards[cursor++];try{await loadThumb(item);}catch(err){}}}
- await Promise.all(Array.from({length:Math.min(3,cards.length)},worker));
+ // Decode only cards near the viewport; tapping a card also loads it on demand.
+ if('IntersectionObserver' in window){
+  peThumbObserver=new IntersectionObserver(entries=>{
+   for(const entry of entries){if(entry.isIntersecting&&version===peShowVersion){const item=cards.find(x=>x.card===entry.target);if(item){peThumbObserver.unobserve(item.card);loadThumb(item).catch(()=>{});}}}
+  },{rootMargin:'320px 0px'});
+  for(const item of cards)peThumbObserver.observe(item.card);
+ }else{
+  let cursor=0;
+  async function worker(){while(cursor<cards.length&&version===peShowVersion){const item=cards[cursor++];try{await loadThumb(item);}catch(err){}}}
+  await Promise.all(Array.from({length:Math.min(2,cards.length)},worker));
+ }
  if(version!==peShowVersion)return;
 }
 pe('playerCodeSearch').addEventListener('input',()=>{pePage=0;peShow().catch(err=>{pe('playerCodeStatus').textContent='Player list error: '+err.message;});});
