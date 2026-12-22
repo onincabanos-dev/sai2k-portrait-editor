@@ -39,7 +39,8 @@ let pePlayers=[];
 let peFileBytes=null;
 let peShowVersion=0;
 let pePage=0;
-const pePageSize=50;
+const pePageSize=20;
+let peThumbObserver=null;
 async function peDecodeInto(p,canvas){
  const payload=await peInflatePadded(peFileBytes.subarray(p.offset+16,p.offset+p.size),87408);
  peRender(payload,canvas);
