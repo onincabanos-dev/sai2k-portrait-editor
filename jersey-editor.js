@@ -146,6 +146,63 @@
   sampleResult.insertAdjacentElement("afterend", regionButton);
   regionButton.insertAdjacentElement("afterend", regionResult);
 
+  // Visual diagnostic overlay: highlights blue-dominant candidate pixels on a separate canvas.
+  // The decoded source canvas is never modified.
+  const overlayButton = document.createElement("button");
+  overlayButton.type = "button";
+  overlayButton.className = "secondary-button";
+  overlayButton.textContent = "Show candidate overlay";
+  overlayButton.style.marginTop = "8px";
+  const overlayCanvas = document.createElement("canvas");
+  overlayCanvas.width = 256;
+  overlayCanvas.height = 256;
+  overlayCanvas.hidden = true;
+  overlayCanvas.style.display = "block";
+  overlayCanvas.style.width = "min(100%, 320px)";
+  overlayCanvas.style.height = "auto";
+  overlayCanvas.style.marginTop = "10px";
+  overlayCanvas.style.border = "1px solid #3a3a3a";
+  overlayCanvas.style.borderRadius = "10px";
+  overlayCanvas.setAttribute("aria-label", "Blue-dominant jersey candidate overlay");
+  regionResult.insertAdjacentElement("afterend", overlayButton);
+  overlayButton.insertAdjacentElement("afterend", overlayCanvas);
+  let overlayVisible = false;
+  overlayButton.addEventListener("click", () => {
+    const source = document.getElementById("selectedPlayerCanvas");
+    const selected = document.getElementById("selectedPlayerPreview");
+    if (selected.hidden) {
+      regionResult.textContent = "Select a decoded player portrait first.";
+      return;
+    }
+    overlayVisible = !overlayVisible;
+    overlayCanvas.hidden = !overlayVisible;
+    overlayButton.textContent = overlayVisible ? "Hide candidate overlay" : "Show candidate overlay";
+    if (!overlayVisible) return;
+    const w = source.width, h = source.height;
+    const sourceCtx = source.getContext("2d", { willReadFrequently: true });
+    const pixels = sourceCtx.getImageData(0, 0, w, h);
+    const output = overlayCanvas.getContext("2d");
+    output.clearRect(0, 0, w, h);
+    output.drawImage(source, 0, 0);
+    const tint = output.createImageData(w, h);
+    let highlighted = 0;
+    for (let y = 112; y < h; y++) {
+      for (let x = 20; x < w - 20; x++) {
+        const p = (y * w + x) * 4;
+        const r = pixels.data[p], g = pixels.data[p + 1], b = pixels.data[p + 2], a = pixels.data[p + 3];
+        if (a > 8 && b >= 65 && b > r * 1.3 && b > g * 1.12) {
+          tint.data[p] = 255;
+          tint.data[p + 1] = 70;
+          tint.data[p + 2] = 45;
+          tint.data[p + 3] = 155;
+          highlighted++;
+        }
+      }
+    }
+    output.putImageData(tint, 0, 0);
+    regionResult.textContent = "CANDIDATE OVERLAY · " + highlighted.toLocaleString() + " blue-dominant pixels highlighted in red. Heuristic preview only; some highlighted pixels may be graphics, shadows, or non-jersey areas. Original portrait unchanged.";
+  });
+
   regionButton.addEventListener("click", () => {
     const canvas = document.getElementById("selectedPlayerCanvas");
     const selected = document.getElementById("selectedPlayerPreview");
