@@ -4,6 +4,7 @@ const cdfResults = document.getElementById("cdfResults");
 const extractList = document.getElementById("extractList");
 const cdfProgress = document.getElementById("cdfProgress");
 const metadataDownload = document.getElementById("metadataDownload");
+const textureDownload = document.getElementById("textureDownload");
 
 function readBE32(bytes, offset) {
   return (((bytes[offset] * 0x1000000) + (bytes[offset+1] << 16) + (bytes[offset+2] << 8) + bytes[offset+3]) >>> 0);
@@ -113,6 +114,43 @@ function enableMetadataDownload(file, metadataSamples, bytesLength, scanStatus, 
   };
 }
 
+function enableTextureDownload(file, samples) {
+  if (!textureDownload) return;
+  textureDownload.disabled = samples.length === 0;
+  textureDownload.textContent = "Download texture sample diagnostic JSON";
+  textureDownload.onclick = () => {
+    try {
+      const report = {
+        format: "SAI2K CDF decompressed texture samples",
+        fileName: file.name,
+        sampleCount: samples.length,
+        note: "Read-only samples from validated decompressed CDF records. These are diagnostic payloads, not decoded PNG images.",
+        samples: samples.map(s => ({
+          recordIndex: s.recordIndex,
+          offset: s.offset,
+          recordType: s.recordType,
+          unpackedSize: s.unpackedSize,
+          base64: bytesToBase64(s.data)
+        }))
+      };
+      const blob = new Blob([JSON.stringify(report)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "sai2k-cdf-texture-samples.json";
+      link.style.display = "none";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      textureDownload.textContent = "Download started — check Downloads";
+      cdfProgress.textContent += " Texture samples exported; original CDF was not changed.";
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (err) {
+      cdfProgress.textContent = "Texture sample export failed: " + err.message;
+    }
+  };
+}
+
 cdfInput.addEventListener("change", async () => {
   const file = cdfInput.files && cdfInput.files[0];
   if (!file) return;
@@ -124,7 +162,14 @@ cdfInput.addEventListener("change", async () => {
     metadataDownload.disabled = true;
     metadataDownload.onclick = null;
   }
+  if (textureDownload) {
+    textureDownload.disabled = true;
+    textureDownload.onclick = null;
+    textureDownload.textContent = "Download texture sample diagnostic JSON";
+  }
   const metadataSamples = [];
+  const textureSamples = [];
+  const textureSampleTargets = new Map([[87408, 2], [21872, 2]]);
   let scannedBytesLength = file.size;
   let failedRecord = null;
 
@@ -189,7 +234,14 @@ cdfInput.addEventListener("change", async () => {
           ascii: Array.from(decoded, b => (b >= 32 && b <= 126) ? String.fromCharCode(b) : ".").join("")
         });
       }
-      if (isTexture) textureCount++;
+      if (isTexture) {
+        textureCount++;
+        const remaining = textureSampleTargets.get(unpackedSize) || 0;
+        if (remaining > 0) {
+          textureSamples.push({ recordIndex: recordCount, offset, recordType, unpackedSize, data: decoded.slice() });
+          textureSampleTargets.set(unpackedSize, remaining - 1);
+        }
+      }
       if (isMetadata && previousWasMetadata) paired = -999;
       if (isTexture && previousWasMetadata) paired++;
       previousWasMetadata = isMetadata;
@@ -213,6 +265,7 @@ cdfInput.addEventListener("change", async () => {
     sample.textContent = "First records: " + firstRecords.map(x => "#" + x.index + " " + x.kind + " · type " + x.recordType + " · offset " + x.offset).join(" | ");
     extractList.append(sample);
     enableMetadataDownload(file, metadataSamples, bytes.length, "complete", null);
+    enableTextureDownload(file, textureSamples);
 
 
     cdfProgress.textContent = failures === 0
@@ -223,6 +276,7 @@ cdfInput.addEventListener("change", async () => {
     cdfProgress.textContent = message;
     addResult("Inspection incomplete: " + err.message);
     enableMetadataDownload(file, metadataSamples, scannedBytesLength, "partial: " + err.message, failedRecord);
+    if (textureDownload) { textureDownload.disabled = true; textureDownload.onclick = null; }
     cdfProgress.textContent += metadataSamples.length > 0
       ? " A partial metadata diagnostic is available below."
       : " A diagnostic report with zero metadata records is available below.";
