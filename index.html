@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#090b10">
+  <title>SAI2K Portrait Editor</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><span class="brand-mark">S</span><div><strong>SAI2K</strong><small>PORTRAIT EDITOR</small></div></div>
+    <span class="version">BETA PREVIEW</span>
+  </header>
+  <main class="layout">
+    <section class="intro">
+      <p class="eyebrow">NBA 2K20 MOBILE · MODDING TOOL</p>
+      <h1>Portrait <span>Editor</span></h1>
+      <p class="muted">Import a portrait, preview it, replace it, and export your edited image.</p>
+    </section>
+    <section class="workspace">
+      <aside class="sidebar">
+        <h2>PORTRAIT LIBRARY</h2>
+        <label class="file-button" for="imageInput">＋ Import PNG / JPG</label>
+        <input id="imageInput" type="file" accept="image/png,image/jpeg" hidden>
+        <p class="hint">Choose an image from your device to start editing.</p>
+        <div id="fileInfo" class="file-info">No portrait selected</div>
+      </aside>
+      <section class="editor">
+        <div class="editor-head"><div><h2>PREVIEW</h2><p class="muted">Selected portrait</p></div><span id="status" class="status">WAITING</span></div>
+        <div class="canvas-wrap"><div id="emptyState">Your portrait preview will appear here</div><canvas id="preview" width="512" height="512" hidden></canvas></div>
+        <div class="actions">
+          <label class="secondary-button" for="replaceInput">Replace image</label>
+          <input id="replaceInput" type="file" accept="image/png,image/jpeg" hidden>
+          <button id="exportPng" class="primary-button" disabled>Export PNG</button>
+          <button id="exportJpg" class="secondary-button" disabled>Export JPG</button>
+        </div>
+      </section>
+    </section>
+    <section class="notice"><strong>Development note</strong><p>This beta currently handles individual PNG/JPG images. Reading and rebuilding <code>portrait.cdf</code> is a separate development stage and is not enabled yet.</p></section>
+  </main>
+  <footer>SAI2K · Fan-made community project · Not affiliated with 2K or the NBA</footer>
+  <script src="app.js"></script>
+</body>
+</html>
