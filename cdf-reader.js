@@ -21,7 +21,7 @@ async function inflateZlib(bytes) {
 function formatCount(n) { return n.toLocaleString(); }
 
 function enableMetadataDownload(file, metadataSamples, bytesLength, scanStatus) {
-  if (!metadataDownload || metadataSamples.length === 0) return;
+  if (!metadataDownload) return;
   metadataDownload.disabled = false;
   metadataDownload.onclick = () => {
     const report = {
@@ -133,11 +133,8 @@ cdfInput.addEventListener("change", async () => {
     cdfProgress.textContent = message;
     addResult("Inspection incomplete: " + err.message);
     enableMetadataDownload(file, metadataSamples, scannedBytesLength, "partial: " + err.message);
-    if (metadataSamples.length === 0 && metadataDownload) {
-      metadataDownload.disabled = true;
-      cdfProgress.textContent += " No metadata records were collected before the error.";
-    } else if (metadataSamples.length > 0) {
-      cdfProgress.textContent += " A partial metadata diagnostic is available below.";
-    }
+    cdfProgress.textContent += metadataSamples.length > 0
+      ? " A partial metadata diagnostic is available below."
+      : " A diagnostic report with zero metadata records is available below.";
   }
 });
