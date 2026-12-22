@@ -4,6 +4,11 @@
   const jerseyPreview = document.getElementById("jerseyPreview");
   const jerseyEmpty = document.getElementById("jerseyEmpty");
   const jerseyInfo = document.getElementById("jerseyInfo");
+  const teamJerseyInfo = document.getElementById("teamJerseyInfo");
+  const pngMode = document.getElementById("pngMode");
+  const teamMode = document.getElementById("teamMode");
+  const pngPanel = document.getElementById("pngSourcePanel");
+  const teamPanel = document.getElementById("teamSourcePanel");
   const teams = [
     "Atlanta Hawks","Boston Celtics","Brooklyn Nets","Charlotte Hornets","Chicago Bulls",
     "Cleveland Cavaliers","Dallas Mavericks","Denver Nuggets","Detroit Pistons","Golden State Warriors",
@@ -12,15 +17,47 @@
     "Oklahoma City Thunder","Orlando Magic","Philadelphia 76ers","Phoenix Suns","Portland Trail Blazers",
     "Sacramento Kings","San Antonio Spurs","Toronto Raptors","Utah Jazz","Washington Wizards"
   ];
+  let activeSource = "png";
+  let previewUrl = null;
+
   for (const team of teams) {
     const option = document.createElement("option");
     option.value = team;
     option.textContent = team;
     teamSelect.append(option);
   }
+
+  function setSource(source) {
+    activeSource = source;
+    const isPng = source === "png";
+    pngMode.classList.toggle("active", isPng);
+    teamMode.classList.toggle("active", !isPng);
+    pngMode.setAttribute("aria-checked", String(isPng));
+    teamMode.setAttribute("aria-checked", String(!isPng));
+    pngPanel.hidden = !isPng;
+    teamPanel.hidden = isPng;
+    if (isPng) {
+      if (jerseyInput.files && jerseyInput.files[0]) {
+        jerseyInfo.textContent = jerseyInput.files[0].name + " · PNG/JPG reference selected";
+      } else {
+        jerseyInfo.textContent = "No jersey reference selected";
+      }
+    } else {
+      teamJerseyInfo.textContent = teamSelect.value
+        ? "Selected NBA team: " + teamSelect.value + " · team asset preview is not bundled yet"
+        : "No team selected";
+    }
+  }
+
+  pngMode.addEventListener("click", () => setSource("png"));
+  teamMode.addEventListener("click", () => setSource("team"));
+
   teamSelect.addEventListener("change", () => {
-    jerseyInfo.textContent = teamSelect.value ? "Selected jersey team: " + teamSelect.value : "No team selected";
+    teamJerseyInfo.textContent = teamSelect.value
+      ? "Selected NBA team: " + teamSelect.value + " · team asset preview is not bundled yet"
+      : "No team selected";
   });
+
   jerseyInput.addEventListener("change", () => {
     const file = jerseyInput.files && jerseyInput.files[0];
     if (!file) return;
@@ -29,18 +66,22 @@
       jerseyInput.value = "";
       return;
     }
-    const url = URL.createObjectURL(file);
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    previewUrl = URL.createObjectURL(file);
     const img = new Image();
     img.onload = () => {
-      jerseyPreview.src = url;
+      jerseyPreview.src = previewUrl;
       jerseyPreview.hidden = false;
       jerseyEmpty.hidden = true;
       jerseyInfo.textContent = file.name + " · " + img.naturalWidth + " × " + img.naturalHeight;
     };
     img.onerror = () => {
-      URL.revokeObjectURL(url);
+      URL.revokeObjectURL(previewUrl);
+      previewUrl = null;
       jerseyInfo.textContent = "Could not preview this image.";
     };
-    img.src = url;
+    img.src = previewUrl;
   });
+
+  setSource(activeSource);
 })();
