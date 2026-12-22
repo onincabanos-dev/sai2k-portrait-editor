@@ -36,23 +36,23 @@ function peRender(bytes,canvas){
  if(bytes.length<65536)throw new Error('Texture data is shorter than expected.');const rgba=dec(bytes,0,256);canvas.width=canvas.height=256;const ctx=canvas.getContext('2d'),image=ctx.createImageData(256,256);image.data.set(rgba);ctx.putImageData(image,0,0);
 }
 let pePlayers=[];
+let peFileBytes=null;
 function peShow(){
  const query=(pe('playerCodeSearch').value||'').trim().toLowerCase(),matches=pePlayers.filter(p=>!query||p.code.includes(query));
  pe('playerCodeCount').textContent=matches.length+' player portrait(s)';const list=pe('playerPortraitList');list.replaceChildren();
- for(const p of matches.slice(0,60)){const card=document.createElement('button');card.type='button';card.className='portrait-result';const canvas=document.createElement('canvas');peRender(p.texture,canvas);const label=document.createElement('span');label.textContent='PLAYER CODE '+p.code;card.append(canvas,label);card.onclick=()=>{pe('selectedPlayerCode').textContent='PLAYER CODE '+p.code;peRender(p.texture,pe('selectedPlayerCanvas'));pe('selectedPlayerPreview').hidden=false;pe('selectedPlayerPreview').scrollIntoView({behavior:'smooth',block:'center'});};list.append(card);}
+ for(const p of matches.slice(0,60)){const card=document.createElement('button');card.type='button';card.className='portrait-result';const canvas=document.createElement('canvas');canvas.width=canvas.height=256;const label=document.createElement('span');label.textContent='PLAYER CODE '+p.code+' · TAP TO PREVIEW';card.append(canvas,label);card.onclick=async()=>{try{pe('playerCodeStatus').textContent='Decoding player '+p.code+'…';const payload=await peInflatePadded(peFileBytes.subarray(p.offset+16,p.offset+p.size),87408);pe('selectedPlayerCode').textContent='PLAYER CODE '+p.code;peRender(payload,pe('selectedPlayerCanvas'));pe('selectedPlayerPreview').hidden=false;pe('selectedPlayerPreview').scrollIntoView({behavior:'smooth',block:'center'});pe('playerCodeStatus').textContent='Ready · '+pePlayers.length.toLocaleString()+' player-code portraits indexed. Original CDF unchanged.';}catch(err){pe('playerCodeStatus').textContent='Could not decode '+p.code+': '+err.message;}};list.append(card);}
  if(matches.length>60){const note=document.createElement('p');note.className='hint';note.textContent='Showing first 60 matches. Refine your search.';list.append(note);}
 }
 pe('playerCodeSearch').addEventListener('input',peShow);
 window.addEventListener('sai2k:cdf-ready',async ev=>{
  const file=ev.detail&&ev.detail.file;if(!file)return;pe('playerCodeStatus').textContent='Reading metadata and portrait textures…';pe('playerCodeSearch').disabled=true;pe('playerPortraitList').replaceChildren();pePlayers=[];
  try{
-  const bytes=new Uint8Array(await file.arrayBuffer()),view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);let offset=0,metadata=null,record=0,matched=0;
+  const bytes=new Uint8Array(await file.arrayBuffer()),view=new DataView(bytes.buffer,bytes.byteOffset,bytes.byteLength);peFileBytes=bytes;let offset=0,metadata=null,record=0,matched=0;
   while(offset+16<=bytes.length){
    if(view.getUint32(offset,false)!==0x5A4C4942)throw new Error('Unknown CDF record signature at byte '+offset);
    const unpacked=view.getUint32(offset+4,false),size=view.getUint32(offset+8,false);if(size<17||offset+size>bytes.length)throw new Error('Invalid record size at byte '+offset);
-   const decoded=await peInflatePadded(bytes.subarray(offset+16,offset+size),unpacked);
-   if(unpacked===240)metadata=decoded;
-   else if(unpacked===87408&&metadata){const hash=new DataView(metadata.buffer,metadata.byteOffset,metadata.byteLength).getUint32(0,true),code=crcCodes.get(hash);if(code){pePlayers.push({code,texture:decoded,record});matched++;}}
+   if(unpacked===240){metadata=await peInflatePadded(bytes.subarray(offset+16,offset+size),unpacked);}
+   else if(unpacked===87408&&metadata){const hash=new DataView(metadata.buffer,metadata.byteOffset,metadata.byteLength).getUint32(0,true),code=crcCodes.get(hash);if(code){pePlayers.push({code,offset,size,record});matched++;}}
    offset+=size;record++;if(record%250===0){pe('playerCodeStatus').textContent='Decoded '+record.toLocaleString()+' records; found '+matched+' player codes…';await new Promise(r=>setTimeout(r,0));}
   }
   pe('playerCodeSearch').disabled=false;pe('playerCodeStatus').textContent='Ready · '+matched.toLocaleString()+' player-code portraits indexed. Original CDF unchanged.';peShow();
