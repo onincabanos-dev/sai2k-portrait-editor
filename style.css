@@ -7,3 +7,21 @@
 .portrait-search-panel{margin-top:18px;background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:20px}.portrait-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:10px;margin-top:12px}.portrait-result{display:grid;gap:7px;min-width:0;padding:8px;border:1px solid var(--line);border-radius:9px;background:var(--panel2);color:var(--text);font:inherit;font-size:11px;cursor:pointer}.portrait-result canvas{width:100%;aspect-ratio:1;image-rendering:auto;background:#111;border-radius:5px}.portrait-result span{overflow-wrap:anywhere}.selected-portrait{display:grid;justify-items:start;gap:10px;margin-top:16px;padding:14px;border:1px solid var(--line);border-radius:10px;background:var(--panel2)}.selected-portrait canvas{width:min(100%,256px);height:auto;image-rendering:auto;background:#111;border-radius:7px}
 
 .jersey-target-preview{display:grid;justify-items:start;gap:8px;margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:9px;background:var(--panel2)}.jersey-target-preview strong{font-size:11px;letter-spacing:1px;color:#a9c7ff}.jersey-target-preview canvas{width: min(100%,256px);height:auto;max-height:none;border-radius:7px;background:#10151d}
+
+
+/* Smooth SAI2K interface motion */
+:root{scroll-behavior:smooth}
+button,a,.portrait-result,.canvas-wrap,.selected-portrait,.jersey-preview-wrap{transition:transform .22s ease,background-color .22s ease,border-color .22s ease,box-shadow .22s ease,opacity .22s ease}
+.file-button:hover,.secondary-button:hover,.primary-button:hover{transform:translateY(-2px);box-shadow:0 7px 20px #0005}
+.file-button:active,.secondary-button:active,.primary-button:active{transform:translateY(0) scale(.98)}
+.portrait-result{animation:portraitEnter .38s cubic-bezier(.2,.75,.25,1) both}
+.portrait-result:hover{transform:translateY(-4px);border-color:#4b8dff;box-shadow:0 9px 24px #0005}
+.portrait-result:active{transform:scale(.97)}
+.portrait-result canvas{transition:opacity .25s ease,transform .25s ease}
+.portrait-result:hover canvas{transform:scale(1.025)}
+#portraitPagination button{transition:transform .2s ease,background-color .2s ease,border-color .2s ease}
+#portraitPagination button:not(:disabled):hover{transform:translateY(-2px);border-color:var(--blue)}
+#portraitPagination button:active{transform:scale(.97)}
+.selected-portrait{animation:portraitEnter .35s ease both}
+@keyframes portraitEnter{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){:root{scroll-behavior:auto}*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important;transition-duration:.01ms!important}}
