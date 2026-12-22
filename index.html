@@ -104,12 +104,22 @@
       </div>
       <p class="v3-warning"><strong>Preview stage:</strong> You can choose either a custom PNG/JPG reference or an NBA team. Jersey texture replacement and PORTRAIT.CDF export are not enabled yet. The original CDF remains untouched.</p>
     </section>
+    <section class="cloud-ai-panel">
+      <div class="editor-head"><div><h2>CLOUD AI · CONNECTION TEST</h2><p class="muted">Secure gateway check · no image is uploaded during this test.</p></div><span class="status">STAGE 01</span></div>
+      <label class="field-label" for="cloudGatewayUrl">CLOUD GATEWAY URL</label>
+      <input id="cloudGatewayUrl" class="text-field" type="url" inputmode="url" placeholder="https://your-project.vercel.app">
+      <div class="actions">
+        <button id="testCloudConnection" class="primary-button" type="button">Test cloud connection</button>
+      </div>
+      <p id="cloudConnectionStatus" class="file-info" aria-live="polite">Not connected. Deploy the SAI2K gateway first, then enter its URL here.</p>
+      <p class="hint">The OpenAI API key belongs only in your hosting provider's server-side environment settings. Never paste it into this page or a public GitHub file.</p>
+    </section>
     <section class="notice"><strong>Development note</strong><p>V3.1 parses ZLIB record headers and validates compressed records. Player-code mapping and 256×256 portrait decoding use the SAI2K portrait decoding engine in read-only mode. It does not modify or rebuild the original CDF.</p></section>
   </main>
   <footer>SAI2K · Fan-made community project · Not affiliated with 2K or the NBA</footer>
   <script src="app.js"></script>
   <script src="cdf-reader.js?v=portraitindex1"></script>
   <script src="jersey-editor.js?v=colorregions1"></script>
-  <script src="portrait-engine.js?v=lazyfix2"></script>
+  <script src="portrait-engine.js?v=lazyfix2"></script>\n  <script src="cloud-ai.js?v=connectiontest1"></script>
 </body>
 </html>
