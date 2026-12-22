@@ -37,40 +37,37 @@ function peRender(bytes,canvas){
 }
 let pePlayers=[];
 let peFileBytes=null;
-let peThumbObserver=null;
 async function peDecodeInto(p,canvas){
  const payload=await peInflatePadded(peFileBytes.subarray(p.offset+16,p.offset+p.size),87408);
  peRender(payload,canvas);
 }
 function peShow(){
- if(peThumbObserver){peThumbObserver.disconnect();peThumbObserver=null;}
  const query=(pe('playerCodeSearch').value||'').trim().toLowerCase(),matches=pePlayers.filter(p=>!query||p.code.includes(query));
  pe('playerCodeCount').textContent=matches.length+' player portrait(s)';const list=pe('playerPortraitList');list.replaceChildren();
  const cards=[];
  for(const p of matches.slice(0,60)){
   const card=document.createElement('button');card.type='button';card.className='portrait-result';
-  const canvas=document.createElement('canvas');canvas.width=canvas.height=256;canvas.setAttribute('aria-label','Portrait thumbnail for player '+p.code);
-  const label=document.createElement('span');label.textContent='PLAYER CODE '+p.code;
-  card.append(canvas,label);list.append(card);cards.push({p,canvas,card,loading:false,loaded:false});
+  const canvas=document.createElement('canvas');canvas.width=canvas.height=256;
+  const label=document.createElement('span');label.textContent='LOADING · PLAYER CODE '+p.code;
+  card.append(canvas,label);list.append(card);const item={p,canvas,card,label,promise:null,loaded:false};cards.push(item);
   card.onclick=async()=>{try{
-   pe('playerCodeStatus').textContent='Opening player '+p.code+'…';
-   if(!card.dataset.thumbLoaded)await peDecodeInto(p,canvas);
+   await loadThumb(item);
    const target=pe('selectedPlayerCanvas'),ctx=target.getContext('2d');target.width=target.height=256;ctx.clearRect(0,0,256,256);ctx.drawImage(canvas,0,0);
    pe('selectedPlayerCode').textContent='PLAYER CODE '+p.code;pe('selectedPlayerPreview').hidden=false;
    pe('selectedPlayerPreview').scrollIntoView({behavior:'smooth',block:'center'});
    pe('playerCodeStatus').textContent='Ready · '+pePlayers.length.toLocaleString()+' player-code portraits indexed. Original CDF unchanged.';
   }catch(err){pe('playerCodeStatus').textContent='Could not decode '+p.code+': '+err.message;}};
  }
- const loadThumb=async item=>{
-  if(item.loading||item.loaded)return;item.loading=true;
-  try{await peDecodeInto(item.p,item.canvas);item.loaded=true;item.card.dataset.thumbLoaded='1';}
-  catch(err){item.card.classList.add('portrait-error');item.card.title='Thumbnail unavailable: '+err.message;}
-  finally{item.loading=false;}
- };
- if('IntersectionObserver' in window){
-  peThumbObserver=new IntersectionObserver(entries=>{for(const entry of entries)if(entry.isIntersecting){const item=cards.find(x=>x.card===entry.target);if(item){peThumbObserver.unobserve(item.card);loadThumb(item);}}},{rootMargin:'300px'});
-  for(const item of cards)peThumbObserver.observe(item.card);
- }else{cards.slice(0,12).forEach(loadThumb);}
+ async function loadThumb(item){
+  if(item.loaded)return;if(item.promise)return item.promise;
+  item.promise=(async()=>{try{await peDecodeInto(item.p,item.canvas);item.loaded=true;item.label.textContent='PLAYER CODE '+item.p.code;}
+   catch(err){item.label.textContent='PREVIEW ERROR · '+item.p.code;item.card.title=err.message;throw err;}})();
+  return item.promise;
+ }
+ // Decode search results immediately; no tap or scrolling is required.
+ let cursor=0;
+ async function worker(){while(cursor<cards.length){const item=cards[cursor++];try{await loadThumb(item);}catch(err){}}}
+ await Promise.all(Array.from({length:Math.min(3,cards.length)},worker));
  if(matches.length>60){const note=document.createElement('p');note.className='hint';note.textContent='Showing first 60 matches. Refine your search.';list.append(note);}
 }
 pe('playerCodeSearch').addEventListener('input',peShow);
