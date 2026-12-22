@@ -37,11 +37,13 @@ function peRender(bytes,canvas){
 }
 let pePlayers=[];
 let peFileBytes=null;
+let peShowVersion=0;
 async function peDecodeInto(p,canvas){
  const payload=await peInflatePadded(peFileBytes.subarray(p.offset+16,p.offset+p.size),87408);
  peRender(payload,canvas);
 }
-function peShow(){
+async function peShow(){
+ const version=++peShowVersion;
  const query=(pe('playerCodeSearch').value||'').trim().toLowerCase(),matches=pePlayers.filter(p=>!query||p.code.includes(query));
  pe('playerCodeCount').textContent=matches.length+' player portrait(s)';const list=pe('playerPortraitList');list.replaceChildren();
  const cards=[];
@@ -68,11 +70,12 @@ function peShow(){
  }
  // Decode search results immediately; no tap or scrolling is required.
  let cursor=0;
- async function worker(){while(cursor<cards.length){const item=cards[cursor++];try{await loadThumb(item);}catch(err){}}}
+ async function worker(){while(cursor<cards.length&&version===peShowVersion){const item=cards[cursor++];try{await loadThumb(item);}catch(err){}}}
  await Promise.all(Array.from({length:Math.min(3,cards.length)},worker));
+ if(version!==peShowVersion)return;
  if(matches.length>60){const note=document.createElement('p');note.className='hint';note.textContent='Showing first 60 matches. Refine your search.';list.append(note);}
 }
-pe('playerCodeSearch').addEventListener('input',peShow);
+pe('playerCodeSearch').addEventListener('input',()=>{peShow().catch(err=>{pe('playerCodeStatus').textContent='Player list error: '+err.message;});});
 window.addEventListener('sai2k:cdf-ready',async ev=>{
  const file=ev.detail&&ev.detail.file;if(!file)return;pe('playerCodeStatus').textContent='Reading metadata and portrait textures…';pe('playerCodeSearch').disabled=true;pe('playerPortraitList').replaceChildren();pePlayers=[];
  try{
@@ -84,6 +87,6 @@ window.addEventListener('sai2k:cdf-ready',async ev=>{
    else if(unpacked===87408&&metadata){const hash=new DataView(metadata.buffer,metadata.byteOffset,metadata.byteLength).getUint32(0,true),code=crcCodes.get(hash);if(code){pePlayers.push({code,offset,size,record});matched++;}}
    offset+=size;record++;if(record%250===0){pe('playerCodeStatus').textContent='Decoded '+record.toLocaleString()+' records; found '+matched+' player codes…';await new Promise(r=>setTimeout(r,0));}
   }
-  pe('playerCodeSearch').disabled=false;pe('playerCodeStatus').textContent='Ready · '+matched.toLocaleString()+' player-code portraits indexed. Original CDF unchanged.';peShow();
+  pe('playerCodeSearch').disabled=false;pe('playerCodeStatus').textContent='Ready · '+matched.toLocaleString()+' player-code portraits indexed. Original CDF unchanged.';peShow().catch(err=>{pe('playerCodeStatus').textContent='Player list error: '+err.message;});
  }catch(err){pe('playerCodeStatus').textContent='Portrait lookup failed safely: '+err.message;pe('playerCodeSearch').disabled=false;}
 });
