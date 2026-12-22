@@ -90,5 +90,67 @@
     img.src = previewUrl;
   });
 
+  const analyzeButton = document.getElementById("analyzeTexture");
+  const exportButton = document.getElementById("downloadDecodedPortrait");
+  const analysisResult = document.getElementById("textureAnalysisResult");
+
+  analyzeButton.addEventListener("click", () => {
+    const canvas = document.getElementById("selectedPlayerCanvas");
+    const selected = document.getElementById("selectedPlayerPreview");
+    if (selected.hidden) {
+      analysisResult.textContent = "Select a decoded player portrait first.";
+      return;
+    }
+    try {
+      const ctx = canvas.getContext("2d", { willReadFrequently: true });
+      const width = canvas.width;
+      const height = canvas.height;
+      const pixels = ctx.getImageData(0, 0, width, height).data;
+      let minX = width, minY = height, maxX = -1, maxY = -1;
+      let transparent = 0, translucent = 0, opaque = 0;
+      for (let y = 0; y < height; y++) {
+        for (let x = 0; x < width; x++) {
+          const a = pixels[(y * width + x) * 4 + 3];
+          if (a === 0) transparent++;
+          else if (a === 255) opaque++;
+          else translucent++;
+          if (a > 8) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
+        }
+      }
+      const total = width * height;
+      const bounds = maxX < 0 ? "none" : minX + "," + minY + " → " + maxX + "," + maxY;
+      analysisResult.textContent =
+        "Decoded texture: " + width + " × " + height +
+        " · alpha bounds: " + bounds +
+        " · opaque: " + opaque.toLocaleString() +
+        " · translucent: " + translucent.toLocaleString() +
+        " · transparent: " + transparent.toLocaleString() +
+        " · visible coverage: " + ((opaque + translucent) / total * 100).toFixed(1) + "%." +
+        " This scan measures transparency only; it does not identify the jersey region automatically.";
+    } catch (error) {
+      analysisResult.textContent = "Texture analysis failed: " + error.message;
+    }
+  });
+
+  exportButton.addEventListener("click", () => {
+    const canvas = document.getElementById("selectedPlayerCanvas");
+    const selected = document.getElementById("selectedPlayerPreview");
+    if (selected.hidden) {
+      analysisResult.textContent = "Select a decoded player portrait first.";
+      return;
+    }
+    const link = document.createElement("a");
+    const code = (document.getElementById("selectedPlayerCode").textContent.match(/\\d+/) || ["player"])[0];
+    link.download = "sai2k-decoded-portrait-" + code + ".png";
+    link.href = canvas.toDataURL("image/png");
+    link.click();
+    analysisResult.textContent = "Decoded PNG export started. Original PORTRAIT.CDF remains unchanged.";
+  });
+
   setSource(activeSource);
 })();
