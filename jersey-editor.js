@@ -10,22 +10,20 @@
   const teamMode = document.getElementById("teamMode");
   const pngPanel = document.getElementById("pngSourcePanel");
   const teamPanel = document.getElementById("teamSourcePanel");
-  const teams = [
-    "Atlanta Hawks","Boston Celtics","Brooklyn Nets","Charlotte Hornets","Chicago Bulls",
-    "Cleveland Cavaliers","Dallas Mavericks","Denver Nuggets","Detroit Pistons","Golden State Warriors",
-    "Houston Rockets","Indiana Pacers","LA Clippers","Los Angeles Lakers","Memphis Grizzlies",
-    "Miami Heat","Milwaukee Bucks","Minnesota Timberwolves","New Orleans Pelicans","New York Knicks",
-    "Oklahoma City Thunder","Orlando Magic","Philadelphia 76ers","Phoenix Suns","Portland Trail Blazers",
-    "Sacramento Kings","San Antonio Spurs","Toronto Raptors","Utah Jazz","Washington Wizards"
-  ];
+  const divisions = [["ATLANTIC DIVISION",["Boston Celtics","Brooklyn Nets","New York Knicks","Philadelphia 76ers","Toronto Raptors"]],["CENTRAL DIVISION",["Chicago Bulls","Cleveland Cavaliers","Detroit Pistons","Indiana Pacers","Milwaukee Bucks"]],["SOUTHEAST DIVISION",["Atlanta Hawks","Charlotte Hornets","Miami Heat","Orlando Magic","Washington Wizards"]],["NORTHWEST DIVISION",["Denver Nuggets","Minnesota Timberwolves","Oklahoma City Thunder","Portland Trail Blazers","Utah Jazz"]],["PACIFIC DIVISION",["Golden State Warriors","LA Clippers","Los Angeles Lakers","Phoenix Suns","Sacramento Kings"]],["SOUTHWEST DIVISION",["Dallas Mavericks","Houston Rockets","Memphis Grizzlies","New Orleans Pelicans","San Antonio Spurs"]]];
   let activeSource = "png";
   let previewUrl = null;
 
-  for (const team of teams) {
-    const option = document.createElement("option");
-    option.value = team;
-    option.textContent = team;
-    teamSelect.append(option);
+  for (const [divisionName, divisionTeams] of divisions) {
+    const group = document.createElement("optgroup");
+    group.label = divisionName;
+    for (const team of divisionTeams) {
+      const option = document.createElement("option");
+      option.value = team;
+      option.textContent = team;
+      group.append(option);
+    }
+    teamSelect.append(group);
   }
 
   function setSource(source) {
