@@ -133,15 +133,16 @@
     }
   });
 
-  // Heuristic blue-region scan: reports connected blue-dominant pixel clusters without editing the portrait.
+  // Read-only jersey-candidate scan: groups lower-body pixels by coarse color buckets.
+  // This is a diagnostic aid, not a verified garment mask; it never changes pixels.
   const regionButton = document.createElement("button");
   regionButton.type = "button";
   regionButton.className = "secondary-button";
-  regionButton.textContent = "Analyze color regions";
+  regionButton.textContent = "Analyze jersey candidates";
   regionButton.style.marginTop = "8px";
   const regionResult = document.createElement("p");
   regionResult.className = "file-info";
-  regionResult.textContent = "Run this after selecting a decoded portrait to locate connected blue-dominant regions.";
+  regionResult.textContent = "Select a decoded player, then scan lower-portrait color regions. This test does not edit pixels.";
   sampleResult.insertAdjacentElement("afterend", regionButton);
   regionButton.insertAdjacentElement("afterend", regionResult);
 
@@ -155,53 +156,67 @@
     try {
       const w = canvas.width, h = canvas.height;
       const data = canvas.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, w, h).data;
-      const mask = new Uint8Array(w * h);
-      let candidateCount = 0;
-      for (let i = 0; i < w * h; i++) {
-        const k = i * 4, r = data[k], g = data[k + 1], b = data[k + 2], a = data[k + 3];
-        if (a > 8 && b >= 65 && b > r * 1.3 && b > g * 1.12) {
-          mask[i] = 1;
-          candidateCount++;
+      const bucket = new Int16Array(w * h);
+      bucket.fill(-1);
+      let visible = 0;
+      // Focus on the lower/central portrait where the torso is expected.
+      for (let y = 112; y < h; y++) {
+        for (let x = 20; x < w - 20; x++) {
+          const i = y * w + x, k = i * 4;
+          if (data[k + 3] <= 8) continue;
+          const r = data[k], g = data[k + 1], b = data[k + 2];
+          // 4-bit RGB buckets retain both white and colored fabric regions.
+          bucket[i] = ((r >> 4) << 8) | ((g >> 4) << 4) | (b >> 4);
+          visible++;
         }
       }
       const seen = new Uint8Array(w * h);
       const queue = new Int32Array(w * h);
       const regions = [];
-      for (let start = 0; start < mask.length; start++) {
-        if (!mask[start] || seen[start]) continue;
-        let head = 0, tail = 0, minX = w, minY = h, maxX = 0, maxY = 0, sumX = 0, sumY = 0;
-        seen[start] = 1;
-        queue[tail++] = start;
-        while (head < tail) {
-          const idx = queue[head++], x = idx % w, y = Math.floor(idx / w);
-          if (x < minX) minX = x;
-          if (x > maxX) maxX = x;
-          if (y < minY) minY = y;
-          if (y > maxY) maxY = y;
-          sumX += x; sumY += y;
-          const neighbors = [idx - 1, idx + 1, idx - w, idx + w];
-          for (let n = 0; n < 4; n++) {
-            const ni = neighbors[n];
-            if (ni < 0 || ni >= mask.length) continue;
-            if ((n === 0 && x === 0) || (n === 1 && x === w - 1)) continue;
-            if (mask[ni] && !seen[ni]) {
-              seen[ni] = 1;
-              queue[tail++] = ni;
+      for (let y = 112; y < h; y++) {
+        for (let x = 20; x < w - 20; x++) {
+          const seed = y * w + x;
+          if (bucket[seed] < 0 || seen[seed]) continue;
+          const key = bucket[seed];
+          let head = 0, tail = 0, minX = x, maxX = x, minY = y, maxY = y;
+          let sumR = 0, sumG = 0, sumB = 0;
+          seen[seed] = 1;
+          queue[tail++] = seed;
+          while (head < tail) {
+            const idx = queue[head++], px = idx % w, py = Math.floor(idx / w), p = idx * 4;
+            if (px < minX) minX = px;
+            if (px > maxX) maxX = px;
+            if (py < minY) minY = py;
+            if (py > maxY) maxY = py;
+            sumR += data[p]; sumG += data[p + 1]; sumB += data[p + 2];
+            const neighbors = [idx - 1, idx + 1, idx - w, idx + w];
+            for (let n = 0; n < 4; n++) {
+              const ni = neighbors[n], nx = ni % w, ny = Math.floor(ni / w);
+              if (ni < 0 || ni >= w * h || nx < 20 || nx >= w - 20 || ny < 112 || ny >= h) continue;
+              if ((n === 0 && px === 20) || (n === 1 && px === w - 21)) continue;
+              if (!seen[ni] && bucket[ni] === key) {
+                seen[ni] = 1;
+                queue[tail++] = ni;
+              }
             }
           }
+          if (tail >= 8) regions.push({
+            count: tail, minX, minY, maxX, maxY,
+            r: Math.round(sumR / tail), g: Math.round(sumG / tail), b: Math.round(sumB / tail)
+          });
         }
-        if (tail >= 4) regions.push({ count: tail, minX, minY, maxX, maxY, cx: sumX / tail, cy: sumY / tail });
       }
       regions.sort((a, b) => b.count - a.count);
-      const largest = regions.slice(0, 6).map((r, i) =>
-        (i + 1) + ". " + r.count + " px · bounds (" + r.minX + "," + r.minY + ")–(" + r.maxX + "," + r.maxY + ") · center (" + r.cx.toFixed(1) + "," + r.cy.toFixed(1) + ")"
+      const largest = regions.slice(0, 8).map((r, i) =>
+        (i + 1) + ". " + r.count + " px · RGB(" + r.r + "," + r.g + "," + r.b + ") · bounds (" +
+        r.minX + "," + r.minY + ")–(" + r.maxX + "," + r.maxY + ")"
       );
-      regionResult.textContent = "BLUE-DOMINANT PIXEL SCAN · " + candidateCount.toLocaleString() +
-        " candidate pixels · " + regions.length + " connected regions (4-neighbor, regions under 4 px omitted)." +
-        (largest.length ? " Largest regions: " + largest.join(" | ") : " No connected blue regions found.") +
-        " Heuristic only: blue pixels may be jersey, background, shadows, or graphics; no pixels were changed.";
+      regionResult.textContent = "LOWER-PORTRAIT COLOR SCAN · " + visible.toLocaleString() +
+        " visible pixels checked · " + regions.length + " connected color regions (8 px minimum). " +
+        (largest.length ? "Largest candidates: " + largest.join(" | ") : "No sizeable regions found.") +
+        " Diagnostic only: color regions are not guaranteed to be jersey fabric; no pixels were changed.";
     } catch (error) {
-      regionResult.textContent = "Color-region analysis failed: " + error.message;
+      regionResult.textContent = "Jersey-candidate scan failed: " + error.message;
     }
   });
 
