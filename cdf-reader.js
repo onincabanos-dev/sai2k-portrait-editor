@@ -30,24 +30,34 @@ function bytesToBase64(bytes) {
 function enableMetadataDownload(file, metadataSamples, bytesLength, scanStatus, failedRecordData = null) {
   if (!metadataDownload) return;
   metadataDownload.disabled = false;
+  metadataDownload.textContent = "Download metadata diagnostic JSON";
   metadataDownload.onclick = () => {
-    const report = {
-      format: "SAI2K CDF metadata diagnostic",
-      fileName: file.name,
-      fileSize: bytesLength,
-      scanStatus,
-      metadataRecordCount: metadataSamples.length,
-      note: "Raw 240-byte metadata records only. A partial report may omit records after a scan error. Player-code mapping is not yet established.",
-      metadataRecords: metadataSamples,
-      failedRecord: failedRecordData
-    };
-    const blob = new Blob([JSON.stringify(report)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "sai2k-cdf-metadata-diagnostic.json";
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    try {
+      const report = {
+        format: "SAI2K CDF metadata diagnostic",
+        fileName: file.name,
+        fileSize: bytesLength,
+        scanStatus,
+        metadataRecordCount: metadataSamples.length,
+        note: "Raw 240-byte metadata records only. A partial report may omit records after a scan error. Player-code mapping is not yet established.",
+        metadataRecords: metadataSamples,
+        failedRecord: failedRecordData
+      };
+      const blob = new Blob([JSON.stringify(report, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "sai2k-cdf-metadata-diagnostic.json";
+      link.style.display = "none";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      metadataDownload.textContent = "Download started — check Downloads";
+      cdfProgress.textContent += " If no download appears, check your browser's Downloads list and allow downloads for this site.";
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    } catch (err) {
+      cdfProgress.textContent = "Download failed: " + err.message + ". Try opening this page in Chrome.";
+    }
   };
 }
 
