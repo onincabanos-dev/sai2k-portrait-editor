@@ -48,10 +48,23 @@
       <button id="metadataDownload" class="secondary-button" type="button" disabled>Download metadata diagnostic JSON</button>
       <button id="textureDownload" class="secondary-button" type="button" disabled>Download texture sample diagnostic JSON</button>
     </section>
+    <section class="portrait-search-panel">
+      <div class="editor-head"><div><h2>PLAYER CODE SEARCH · ICE2K DECODER</h2><p class="muted">Search a player code and preview its decoded 256×256 portrait.</p></div><span class="status">READ ONLY</span></div>
+      <p id="playerCodeStatus" class="file-info">Open PORTRAIT.CDF above. The portrait index will build after the diagnostic scan completes.</p>
+      <label class="field-label" for="playerCodeSearch">PLAYER CODE</label>
+      <input id="playerCodeSearch" class="text-field" type="search" inputmode="numeric" placeholder="e.g. 1013" disabled>
+      <p id="playerCodeCount" class="hint">No portraits indexed yet</p>
+      <div id="playerPortraitList" class="portrait-grid"></div>
+      <div id="selectedPlayerPreview" class="selected-portrait" hidden>
+        <strong id="selectedPlayerCode">PLAYER CODE</strong>
+        <canvas id="selectedPlayerCanvas" width="256" height="256"></canvas>
+        <p class="hint">Decoded preview only. No CDF records have been changed.</p>
+      </div>
+    </section>
     <section class="jersey-panel">
       <div class="editor-head"><div><h2>JERSEY EDITOR · V3</h2><p class="muted">Choose the target player and the team jersey reference.</p></div><span class="status">V3 PREVIEW</span></div>
       <div class="jersey-controls">
-        <div class="record-selection-status" id="playerRecordStatus">Player selection will be populated from verified PORTRAIT.CDF code-to-portrait mapping. Manual code entry is disabled.</div>
+        <div class="record-selection-status" id="playerRecordStatus">Player-code search and decoded portrait preview are now available above. Jersey painting and CDF export are still in development.</div>
         <label class="field-label" for="jerseyTeam">JERSEY TEAM</label>
         <select id="jerseyTeam" class="text-field"><option value="">Select NBA team…</option></select>
         <p class="hint">Import a PNG/JPG jersey image as the visual reference.</p>
@@ -63,13 +76,14 @@
         <div id="jerseyEmpty" class="hint">Jersey reference preview</div>
         <img id="jerseyPreview" alt="Selected jersey reference" hidden>
       </div>
-      <p class="v3-warning"><strong>V3 status:</strong> This is the selection and reference-preview stage. It does not yet paint the jersey onto a player portrait or write changes into PORTRAIT.CDF. Those steps require the verified portrait record decoder and texture encoder. The original CDF remains untouched.</p>
+      <p class="v3-warning"><strong>V3 status:</strong> Player-code lookup and portrait decoding are implemented in read-only preview mode. Jersey painting, texture encoding, and rebuilding PORTRAIT.CDF are not yet enabled. The original CDF remains untouched.</p>
     </section>
-    <section class="notice"><strong>Development note</strong><p>V3.1 parses ZLIB record headers and validates compressed records. Player-code mapping and confirmed portrait texture decoding are still in development. It does not modify or rebuild the original CDF.</p></section>
+    <section class="notice"><strong>Development note</strong><p>V3.1 parses ZLIB record headers and validates compressed records. Player-code mapping and 256×256 portrait decoding use the ICE2K reference implementation in read-only mode. It does not modify or rebuild the original CDF.</p></section>
   </main>
   <footer>SAI2K · Fan-made community project · Not affiliated with 2K or the NBA</footer>
   <script src="app.js"></script>
   <script src="cdf-reader.js?v=texturesamples1"></script>
   <script src="jersey-editor.js"></script>
+  <script src="portrait-engine.js?v=ice2k-decoder1"></script>
 </body>
 </html>
