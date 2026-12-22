@@ -269,8 +269,9 @@ cdfInput.addEventListener("change", async () => {
 
 
     cdfProgress.textContent = failures === 0
-      ? "CDF record parsing and zlib validation complete. No records were modified. Player-code mapping and texture decoding are still under investigation."
+      ? "CDF scan complete. Building the read-only player-code portrait index…"
       : "Parsing stopped because a record failed validation. No CDF data was modified.";
+    if (failures === 0) window.dispatchEvent(new CustomEvent("sai2k:cdf-ready", { detail: { file } }));
   } catch (err) {
     const message = "Parser stopped safely: " + err.message + " No CDF data was modified.";
     cdfProgress.textContent = message;
