@@ -19,6 +19,13 @@ async function inflateZlib(bytes) {
   return new Uint8Array(await new Response(stream).arrayBuffer());
 }
 function formatCount(n) { return n.toLocaleString(); }
+function bytesToBase64(bytes) {
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(binary);
+}
 
 function enableMetadataDownload(file, metadataSamples, bytesLength, scanStatus) {
   if (!metadataDownload) return;
@@ -31,7 +38,8 @@ function enableMetadataDownload(file, metadataSamples, bytesLength, scanStatus) 
       scanStatus,
       metadataRecordCount: metadataSamples.length,
       note: "Raw 240-byte metadata records only. A partial report may omit records after a scan error. Player-code mapping is not yet established.",
-      metadataRecords: metadataSamples
+      metadataRecords: metadataSamples,
+      failedRecord
     };
     const blob = new Blob([JSON.stringify(report)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -56,6 +64,7 @@ cdfInput.addEventListener("change", async () => {
   }
   const metadataSamples = [];
   let scannedBytesLength = file.size;
+  let failedRecord = null;
 
   try {
     const bytes = new Uint8Array(await file.arrayBuffer());
@@ -83,6 +92,16 @@ cdfInput.addEventListener("change", async () => {
         decompressedTotal += decoded.length;
       } catch (err) {
         failures++;
+        failedRecord = {
+          recordIndex: recordCount,
+          offset,
+          recordType,
+          unpackedSize,
+          recordSize,
+          compressedLength: compressed.length,
+          headerHex: Array.from(bytes.slice(offset, offset + 16), b => b.toString(16).padStart(2, "0")).join(""),
+          compressedBase64: bytesToBase64(compressed)
+        };
         throw new Error("Record " + recordCount + " at byte " + offset + " failed validation: " + err.message);
       }
       counts.set(recordType, (counts.get(recordType) || 0) + 1);
