@@ -145,6 +145,16 @@
   regionResult.textContent = "Select a decoded player, then scan lower-portrait color regions. This test does not edit pixels.";
   sampleResult.insertAdjacentElement("afterend", regionButton);
   regionButton.insertAdjacentElement("afterend", regionResult);
+  const candidateMapButton = document.getElementById("candidateMapButton");
+  const candidateMapCanvas = document.getElementById("candidateMapCanvas");
+  let candidateMapVisible = false;
+  if (candidateMapButton && candidateMapCanvas) {
+    candidateMapButton.addEventListener("click", () => {
+      candidateMapVisible = !candidateMapVisible;
+      candidateMapCanvas.hidden = !candidateMapVisible;
+      candidateMapButton.textContent = candidateMapVisible ? "Hide candidate map" : "Show candidate map";
+    });
+  }
 
   // Static overlay controls live in index.html so they remain visible even if setup changes.
   const overlayButton = document.getElementById("candidateOverlayButton");
@@ -222,6 +232,7 @@
           const key = bucket[seed];
           let head = 0, tail = 0, minX = x, maxX = x, minY = y, maxY = y;
           let sumR = 0, sumG = 0, sumB = 0;
+          const members = [];
           seen[seed] = 1;
           queue[tail++] = seed;
           while (head < tail) {
@@ -231,6 +242,7 @@
             if (py < minY) minY = py;
             if (py > maxY) maxY = py;
             sumR += data[p]; sumG += data[p + 1]; sumB += data[p + 2];
+            members.push(idx);
             const neighbors = [idx - 1, idx + 1, idx - w, idx + w];
             for (let n = 0; n < 4; n++) {
               const ni = neighbors[n], nx = ni % w, ny = Math.floor(ni / w);
@@ -243,7 +255,7 @@
             }
           }
           if (tail >= 8) regions.push({
-            count: tail, minX, minY, maxX, maxY,
+            count: tail, minX, minY, maxX, maxY, members,
             r: Math.round(sumR / tail), g: Math.round(sumG / tail), b: Math.round(sumB / tail)
           });
         }
@@ -257,6 +269,36 @@
         " visible pixels checked · " + regions.length + " connected color regions (8 px minimum). " +
         (largest.length ? "Largest candidates: " + largest.join(" | ") : "No sizeable regions found.") +
         " Diagnostic only: color regions are not guaranteed to be jersey fabric; no pixels were changed.";
+      if (candidateMapButton && candidateMapCanvas) {
+        const top = regions.slice(0, 8);
+        const mapCtx = candidateMapCanvas.getContext("2d");
+        candidateMapCanvas.width = w;
+        candidateMapCanvas.height = h;
+        mapCtx.clearRect(0, 0, w, h);
+        mapCtx.drawImage(canvas, 0, 0);
+        const colors = ["#ff5252", "#40c4ff", "#ffd740", "#69f0ae", "#e040fb", "#ff9100", "#7c4dff", "#ffffff"];
+        top.forEach((region, index) => {
+          const color = colors[index];
+          mapCtx.fillStyle = color;
+          mapCtx.globalAlpha = 0.62;
+          for (const pixelIndex of region.members) {
+            mapCtx.fillRect(pixelIndex % w, Math.floor(pixelIndex / w), 1, 1);
+          }
+          mapCtx.globalAlpha = 1;
+          const cx = (region.minX + region.maxX) / 2;
+          const cy = (region.minY + region.maxY) / 2;
+          mapCtx.font = "bold 12px sans-serif";
+          mapCtx.lineWidth = 3;
+          mapCtx.strokeStyle = "#090b10";
+          mapCtx.strokeText("#" + (index + 1), cx, cy);
+          mapCtx.fillStyle = color;
+          mapCtx.fillText("#" + (index + 1), cx, cy);
+        });
+        candidateMapButton.hidden = top.length === 0;
+        candidateMapCanvas.hidden = true;
+        candidateMapVisible = false;
+        candidateMapButton.textContent = "Show candidate map";
+      }
     } catch (error) {
       regionResult.textContent = "Jersey-candidate scan failed: " + error.message;
     }
