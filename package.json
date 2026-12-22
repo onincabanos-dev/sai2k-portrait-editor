@@ -1,0 +1,9 @@
+{
+  "name": "sai2k-portrait-editor-cloud-gateway",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Secure serverless gateway scaffold for SAI2K Portrait Editor",
+  "engines": {
+    "node": ">=20"
+  }
+}
