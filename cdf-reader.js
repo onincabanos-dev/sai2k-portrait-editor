@@ -35,6 +35,7 @@ cdfInput.addEventListener("change", async () => {
     let metadataCount = 0, textureCount = 0, paired = 0, failures = 0;
     let previousWasMetadata = false;
     let firstRecords = [];
+    const metadataSamples = [];
     while (offset < bytes.length) {
       if (offset + 16 > bytes.length) throw new Error("Incomplete record header at byte " + offset);
       if (bytes[offset] !== 0x5a || bytes[offset+1] !== 0x4c || bytes[offset+2] !== 0x49 || bytes[offset+3] !== 0x42) {
@@ -58,7 +59,17 @@ cdfInput.addEventListener("change", async () => {
       sizes.set(unpackedSize, (sizes.get(unpackedSize) || 0) + 1);
       const isMetadata = unpackedSize === 240;
       const isTexture = unpackedSize === 87408 || unpackedSize === 21872;
-      if (isMetadata) metadataCount++;
+      if (isMetadata) {
+        metadataCount++;
+        metadataSamples.push({
+          recordIndex: recordCount,
+          offset,
+          recordType,
+          unpackedSize,
+          hex: Array.from(decoded, b => b.toString(16).padStart(2, "0")).join(""),
+          ascii: Array.from(decoded, b => (b >= 32 && b <= 126) ? String.fromCharCode(b) : ".").join("")
+        });
+      }
       if (isTexture) textureCount++;
       if (isMetadata && previousWasMetadata) paired = -999;
       if (isTexture && previousWasMetadata) paired++;
@@ -81,6 +92,28 @@ cdfInput.addEventListener("change", async () => {
     sample.className = "hint";
     sample.textContent = "First records: " + firstRecords.map(x => "#" + x.index + " " + x.kind + " · type " + x.recordType + " · offset " + x.offset).join(" | ");
     extractList.append(sample);
+    const reportButton = document.createElement("button");
+    reportButton.type = "button";
+    reportButton.className = "secondary-button";
+    reportButton.textContent = "Download metadata diagnostic JSON";
+    reportButton.addEventListener("click", () => {
+      const report = {
+        format: "SAI2K CDF metadata diagnostic",
+        fileName: file.name,
+        fileSize: bytes.length,
+        metadataRecordCount: metadataSamples.length,
+        note: "Raw 240-byte metadata records only. This report does not identify player codes unless their encoding is established by analysis.",
+        metadataRecords: metadataSamples
+      };
+      const blob = new Blob([JSON.stringify(report)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "sai2k-cdf-metadata-diagnostic.json";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    });
+    extractList.append(reportButton);
     cdfProgress.textContent = failures === 0
       ? "CDF record parsing and zlib validation complete. No records were modified. Player-code mapping and texture decoding are still under investigation."
       : "Parsing stopped because a record failed validation. No CDF data was modified.";
