@@ -46,10 +46,30 @@
       <div id="extractList" class="extract-list"></div>
       <p id="cdfProgress" class="hint">Choose a CDF file to run a local diagnostic scan.</p>
     </section>
+    <section class="jersey-panel">
+      <div class="editor-head"><div><h2>JERSEY EDITOR · V3</h2><p class="muted">Choose the target player and the team jersey reference.</p></div><span class="status">V3 PREVIEW</span></div>
+      <div class="jersey-controls">
+        <label class="field-label" for="playerCode">PLAYER CODE</label>
+        <input id="playerCode" class="text-field" type="text" inputmode="numeric" maxlength="12" placeholder="e.g. 0738">
+        <p id="targetInfo" class="hint">Enter a player code, for example 0738.</p>
+        <label class="field-label" for="jerseyTeam">JERSEY TEAM</label>
+        <select id="jerseyTeam" class="text-field"><option value="">Select NBA team…</option></select>
+        <p class="hint">Import a PNG/JPG jersey image as the visual reference.</p>
+        <label class="file-button" for="jerseyInput">＋ Import Jersey PNG / JPG</label>
+        <input id="jerseyInput" type="file" accept="image/png,image/jpeg" hidden>
+        <p id="jerseyInfo" class="file-info">No jersey reference selected</p>
+      </div>
+      <div class="jersey-preview-wrap">
+        <div id="jerseyEmpty" class="hint">Jersey reference preview</div>
+        <img id="jerseyPreview" alt="Selected jersey reference" hidden>
+      </div>
+      <p class="v3-warning"><strong>V3 status:</strong> This is the selection and reference-preview stage. It does not yet paint the jersey onto a player portrait or write changes into PORTRAIT.CDF. Those steps require the verified portrait record decoder and texture encoder. The original CDF remains untouched.</p>
+    </section>
     <section class="notice"><strong>Development note</strong><p>V2 lab can inspect the file header, locate possible zlib streams, and extract raw PNG/JPG signatures when present. It does not yet decode the complete NBA 2K20 CDF record/index structure or rebuild the CDF.</p></section>
   </main>
   <footer>SAI2K · Fan-made community project · Not affiliated with 2K or the NBA</footer>
   <script src="app.js"></script>
   <script src="cdf-reader.js"></script>
+  <script src="jersey-editor.js"></script>
 </body>
 </html>
