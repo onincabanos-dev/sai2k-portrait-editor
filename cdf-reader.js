@@ -27,7 +27,7 @@ function bytesToBase64(bytes) {
   return btoa(binary);
 }
 
-function enableMetadataDownload(file, metadataSamples, bytesLength, scanStatus) {
+function enableMetadataDownload(file, metadataSamples, bytesLength, scanStatus, failedRecordData = null) {
   if (!metadataDownload) return;
   metadataDownload.disabled = false;
   metadataDownload.onclick = () => {
@@ -39,7 +39,7 @@ function enableMetadataDownload(file, metadataSamples, bytesLength, scanStatus) 
       metadataRecordCount: metadataSamples.length,
       note: "Raw 240-byte metadata records only. A partial report may omit records after a scan error. Player-code mapping is not yet established.",
       metadataRecords: metadataSamples,
-      failedRecord
+      failedRecord: failedRecordData
     };
     const blob = new Blob([JSON.stringify(report)], { type: "application/json" });
     const url = URL.createObjectURL(blob);
@@ -141,7 +141,7 @@ cdfInput.addEventListener("change", async () => {
     sample.className = "hint";
     sample.textContent = "First records: " + firstRecords.map(x => "#" + x.index + " " + x.kind + " · type " + x.recordType + " · offset " + x.offset).join(" | ");
     extractList.append(sample);
-    enableMetadataDownload(file, metadataSamples, bytes.length, "complete");
+    enableMetadataDownload(file, metadataSamples, bytes.length, "complete", null);
 
 
     cdfProgress.textContent = failures === 0
@@ -151,7 +151,7 @@ cdfInput.addEventListener("change", async () => {
     const message = "Parser stopped safely: " + err.message + " No CDF data was modified.";
     cdfProgress.textContent = message;
     addResult("Inspection incomplete: " + err.message);
-    enableMetadataDownload(file, metadataSamples, scannedBytesLength, "partial: " + err.message);
+    enableMetadataDownload(file, metadataSamples, scannedBytesLength, "partial: " + err.message, failedRecord);
     cdfProgress.textContent += metadataSamples.length > 0
       ? " A partial metadata diagnostic is available below."
       : " A diagnostic report with zero metadata records is available below.";
