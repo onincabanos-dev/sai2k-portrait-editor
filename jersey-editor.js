@@ -1,5 +1,6 @@
 (() => {
   const teamSelect = document.getElementById("jerseyTeam");
+  const editionSelect = document.getElementById("jerseyEdition");
   const jerseyInput = document.getElementById("jerseyInput");
   const jerseyPreview = document.getElementById("jerseyPreview");
   const jerseyEmpty = document.getElementById("jerseyEmpty");
@@ -44,7 +45,7 @@
       }
     } else {
       teamJerseyInfo.textContent = teamSelect.value
-        ? "Selected NBA team: " + teamSelect.value + " · team asset preview is not bundled yet"
+        ? teamSelect.value + " · " + editionLabel() + " · jersey asset preview is not bundled yet"
         : "No team selected";
     }
   }
@@ -52,9 +53,17 @@
   pngMode.addEventListener("click", () => setSource("png"));
   teamMode.addEventListener("click", () => setSource("team"));
 
+  function editionLabel() {
+    return editionSelect.value === "association" ? "Association Edition (White)" : "Icon Edition (Team Color)";
+  }
+
+  editionSelect.addEventListener("change", () => {
+    if (teamSelect.value) teamJerseyInfo.textContent = teamSelect.value + " · " + editionLabel() + " · jersey asset preview is not bundled yet";
+  });
+
   teamSelect.addEventListener("change", () => {
     teamJerseyInfo.textContent = teamSelect.value
-      ? "Selected NBA team: " + teamSelect.value + " · team asset preview is not bundled yet"
+      ? teamSelect.value + " · " + editionLabel() + " · jersey asset preview is not bundled yet"
       : "No team selected";
   });
 
