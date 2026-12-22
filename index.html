@@ -37,9 +37,18 @@
         </div>
       </section>
     </section>
-    <section class="notice"><strong>Development note</strong><p>This beta currently handles individual PNG/JPG images. Reading and rebuilding <code>portrait.cdf</code> is a separate development stage and is not enabled yet.</p></section>
+    <section class="cdf-panel">
+      <div class="editor-head"><div><h2>PORTRAIT.CDF READER · V2 LAB</h2><p class="muted">Local file inspection and raw image signature scan</p></div><span class="status">EXPERIMENTAL</span></div>
+      <label class="file-button" for="cdfInput">＋ Open PORTRAIT.CDF</label>
+      <input id="cdfInput" type="file" accept=".cdf,application/octet-stream" hidden>
+      <p id="cdfInfo" class="file-info">No CDF file selected</p>
+      <ul id="cdfResults" class="cdf-results"></ul>
+      <div id="extractList" class="extract-list"></div>
+      <p id="cdfProgress" class="hint">Choose a CDF file to run a local diagnostic scan.</p>
+    </section>
+    <section class="notice"><strong>Development note</strong><p>V2 lab can inspect the file header, locate possible zlib streams, and extract raw PNG/JPG signatures when present. It does not yet decode the complete NBA 2K20 CDF record/index structure or rebuild the CDF.</p></section>
   </main>
   <footer>SAI2K · Fan-made community project · Not affiliated with 2K or the NBA</footer>
-  <script src="app.js"></script>
+  <script src="app.js"></script>\n  <script src="cdf-reader.js"></script>
 </body>
 </html>
