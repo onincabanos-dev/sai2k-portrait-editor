@@ -38,7 +38,7 @@
       </section>
     </section>
     <section class="cdf-panel">
-      <div class="editor-head"><div><h2>PORTRAIT.CDF READER · V2 LAB</h2><p class="muted">Local file inspection and raw image signature scan</p></div><span class="status">EXPERIMENTAL</span></div>
+      <div class="editor-head"><div><h2>PORTRAIT.CDF STRUCTURED READER · V3.1</h2><p class="muted">Record header parsing and zlib validation</p></div><span class="status">EXPERIMENTAL</span></div>
       <label class="file-button" for="cdfInput">＋ Open PORTRAIT.CDF</label>
       <input id="cdfInput" type="file" accept=".cdf,application/octet-stream" hidden>
       <p id="cdfInfo" class="file-info">No CDF file selected</p>
@@ -49,9 +49,7 @@
     <section class="jersey-panel">
       <div class="editor-head"><div><h2>JERSEY EDITOR · V3</h2><p class="muted">Choose the target player and the team jersey reference.</p></div><span class="status">V3 PREVIEW</span></div>
       <div class="jersey-controls">
-        <label class="field-label" for="playerCode">PLAYER CODE</label>
-        <input id="playerCode" class="text-field" type="text" inputmode="numeric" maxlength="12" placeholder="e.g. 0738">
-        <p id="targetInfo" class="hint">Enter a player code, for example 0738.</p>
+        <div class="record-selection-status" id="playerRecordStatus">Player selection will be populated from verified PORTRAIT.CDF code-to-portrait mapping. Manual code entry is disabled.</div>
         <label class="field-label" for="jerseyTeam">JERSEY TEAM</label>
         <select id="jerseyTeam" class="text-field"><option value="">Select NBA team…</option></select>
         <p class="hint">Import a PNG/JPG jersey image as the visual reference.</p>
@@ -65,7 +63,7 @@
       </div>
       <p class="v3-warning"><strong>V3 status:</strong> This is the selection and reference-preview stage. It does not yet paint the jersey onto a player portrait or write changes into PORTRAIT.CDF. Those steps require the verified portrait record decoder and texture encoder. The original CDF remains untouched.</p>
     </section>
-    <section class="notice"><strong>Development note</strong><p>V2 lab can inspect the file header, locate possible zlib streams, and extract raw PNG/JPG signatures when present. It does not yet decode the complete NBA 2K20 CDF record/index structure or rebuild the CDF.</p></section>
+    <section class="notice"><strong>Development note</strong><p>V3.1 parses ZLIB record headers and validates compressed records. Player-code mapping and confirmed portrait texture decoding are still in development. It does not modify or rebuild the original CDF.</p></section>
   </main>
   <footer>SAI2K · Fan-made community project · Not affiliated with 2K or the NBA</footer>
   <script src="app.js"></script>
