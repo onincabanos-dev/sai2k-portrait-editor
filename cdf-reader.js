@@ -13,33 +13,62 @@ function addResult(text) {
   li.textContent = text;
   cdfResults.append(li);
 }
-async function inflateZlib(bytes) {
+async function inflateZlib(bytes, expectedSize) {
   if (typeof DecompressionStream === "undefined") throw new Error("This browser does not support local zlib decompression.");
-  // Read the decompressor stream directly. Avoid wrapping it in Response(),
-  // which can surface a generic "Failed to fetch" error on some mobile browsers.
-  const decompressor = new DecompressionStream("deflate");
-  const writer = decompressor.writable.getWriter();
-  const reader = decompressor.readable.getReader();
-  const chunks = [];
-  let total = 0;
-  const reading = (async () => {
-    while (true) {
-      const part = await reader.read();
-      if (part.done) break;
-      chunks.push(part.value);
-      total += part.value.length;
+
+  async function decompress(input) {
+    const decompressor = new DecompressionStream("deflate");
+    const writer = decompressor.writable.getWriter();
+    const reader = decompressor.readable.getReader();
+    const chunks = [];
+    let total = 0;
+    const reading = (async () => {
+      while (true) {
+        const part = await reader.read();
+        if (part.done) break;
+        chunks.push(part.value);
+        total += part.value.length;
+      }
+    })();
+    await writer.write(input);
+    await writer.close();
+    await reading;
+    const output = new Uint8Array(total);
+    let offset = 0;
+    for (const chunk of chunks) {
+      output.set(chunk, offset);
+      offset += chunk.length;
     }
-  })();
-  await writer.write(bytes);
-  await writer.close();
-  await reading;
-  const output = new Uint8Array(total);
-  let offset = 0;
-  for (const chunk of chunks) {
-    output.set(chunk, offset);
-    offset += chunk.length;
+    return output;
   }
-  return output;
+
+  // Some CDF records reserve extra zero-filled bytes after the end of the
+  // zlib stream. Try the full record first, then only remove trailing zero
+  // padding. Never strip non-zero bytes, and accept only the declared size.
+  try {
+    const full = await decompress(bytes);
+    if (full.length !== expectedSize) throw new Error("Unpacked-size mismatch");
+    return { data: full, paddingBytes: 0 };
+  } catch (fullError) {
+    let lastNonZero = bytes.length - 1;
+    while (lastNonZero >= 0 && bytes[lastNonZero] === 0) lastNonZero--;
+    const trailingZeros = bytes.length - 1 - lastNonZero;
+    if (trailingZeros === 0) throw fullError;
+
+    const baseLength = lastNonZero + 1;
+    const maxExtraZeros = Math.min(3, trailingZeros);
+    let lastError = fullError;
+    for (let extraZeros = 0; extraZeros <= maxExtraZeros; extraZeros++) {
+      try {
+        const candidate = await decompress(bytes.subarray(0, baseLength + extraZeros));
+        if (candidate.length !== expectedSize) throw new Error("Unpacked-size mismatch");
+        return { data: candidate, paddingBytes: trailingZeros - extraZeros };
+      } catch (err) {
+        lastError = err;
+      }
+    }
+    throw lastError;
+  }
 }
 function formatCount(n) { return n.toLocaleString(); }
 function bytesToBase64(bytes) {
@@ -104,7 +133,7 @@ cdfInput.addEventListener("change", async () => {
     scannedBytesLength = bytes.length;
     const counts = new Map();
     const sizes = new Map();
-    let offset = 0, recordCount = 0, decompressedTotal = 0;
+    let offset = 0, recordCount = 0, decompressedTotal = 0, zeroPaddingRecords = 0, zeroPaddingBytes = 0;
     let metadataCount = 0, textureCount = 0, paired = 0, failures = 0;
     let previousWasMetadata = false;
     let firstRecords = [];
@@ -120,7 +149,12 @@ cdfInput.addEventListener("change", async () => {
       const compressed = bytes.slice(offset + 16, offset + recordSize);
       let decoded;
       try {
-        decoded = await inflateZlib(compressed);
+        const inflated = await inflateZlib(compressed, unpackedSize);
+        decoded = inflated.data;
+        if (inflated.paddingBytes > 0) {
+          zeroPaddingRecords++;
+          zeroPaddingBytes += inflated.paddingBytes;
+        }
         if (decoded.length !== unpackedSize) throw new Error("Unpacked-size mismatch");
         decompressedTotal += decoded.length;
       } catch (err) {
@@ -170,6 +204,7 @@ cdfInput.addEventListener("change", async () => {
     addResult("Metadata-size records (240 bytes): " + formatCount(metadataCount));
     addResult("Texture-size records (87,408 / 21,872 bytes): " + formatCount(textureCount));
     addResult("Total decompressed data: " + formatCount(decompressedTotal) + " bytes");
+    addResult("Zero-padding bytes safely skipped: " + formatCount(zeroPaddingBytes) + " across " + formatCount(zeroPaddingRecords) + " records");
     addResult("Sequential metadata → texture pairs: " + formatCount(paired));
     addResult("Record types: " + Array.from(counts, ([k,v]) => k + " (" + v + ")").join(" · "));
     addResult("Unpacked sizes: " + Array.from(sizes, ([k,v]) => k + " bytes (" + v + ")").join(" · "));
