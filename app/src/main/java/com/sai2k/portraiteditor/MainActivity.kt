@@ -54,6 +54,7 @@ private fun PortraitEditorApp() {
     var cdfName by remember { mutableStateOf("No PORTRAIT.CDF selected") }
     var status by remember { mutableStateOf("Select your game PORTRAIT.CDF to begin.") }
     var search by remember { mutableStateOf("") }
+    var currentPage by remember { mutableIntStateOf(0) }
     var index by remember { mutableStateOf<CdfIndex?>(null) }
     var scanning by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
