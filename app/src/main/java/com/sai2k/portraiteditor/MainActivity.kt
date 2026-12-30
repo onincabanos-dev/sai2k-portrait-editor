@@ -42,6 +42,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import java.security.MessageDigest
+import java.security.DigestOutputStream
 
 private val AppBackground = Color(0xFF070B13)
 private val NavyPanel = Color(0xFF101A2A)
@@ -94,11 +96,30 @@ private fun PortraitEditorApp() {
                     status = "Rebuilding CDF and saving to the selected location…"
                     try {
                         withContext(Dispatchers.IO) {
+                            val writeDigest = MessageDigest.getInstance("SHA-256")
                             context.contentResolver.openOutputStream(destinationUri, "w")?.use { output ->
-                                CdfWriter.writeTo(source, sourceIndex, stagedReplacements, output)
+                                val checkedOutput = DigestOutputStream(output, writeDigest)
+                                CdfWriter.writeTo(source, sourceIndex, stagedReplacements, checkedOutput)
+                                checkedOutput.flush()
                             } ?: error("Android Files could not open the selected destination.")
+
+                            // Read the saved document back from Android Files and verify
+                            // that the stored bytes exactly match the completed CDF stream.
+                            val savedDigest = MessageDigest.getInstance("SHA-256")
+                            context.contentResolver.openInputStream(destinationUri)?.use { input ->
+                                val buffer = ByteArray(64 * 1024)
+                                while (true) {
+                                    val count = input.read(buffer)
+                                    if (count < 0) break
+                                    if (count > 0) savedDigest.update(buffer, 0, count)
+                                }
+                            } ?: error("Could not reopen the saved CDF for verification.")
+
+                            require(writeDigest.digest().contentEquals(savedDigest.digest())) {
+                                "Saved file verification failed: the file read back from Android Files does not match the exported data. Please export again to a different location."
+                            }
                         }
-                        status = "PORTRAIT.CDF SAVED · PORTRAIT.CDF_edited"
+                        status = "PORTRAIT.CDF SAVED · VERIFIED"
                     } catch (error: Exception) {
                         status = "Save failed: ${error.message ?: "Unknown error"}. Original CDF remains untouched."
                     } finally {
