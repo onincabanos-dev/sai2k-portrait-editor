@@ -26,20 +26,43 @@ object PortraitTextureEncoder {
         intArrayOf(-4,-6,-8,-9,3,5,7,8), intArrayOf(-3,-5,-7,-9,2,4,6,8)
     )
 
-    /** Encode a 256x256 bitmap into the 65,536-byte block texture payload. */
+    /**
+     * Encode the complete 256x256 ETC/EAC texture including every mip level.
+     * CDF portrait records contain 87,408 bytes: 65,536 for 256x256 and
+     * 21,872 for 128x128 down through 1x1. Leaving the lower levels untouched
+     * makes the old portrait reappear when the game samples a smaller mip.
+     */
     fun encode(bitmap: Bitmap): ByteArray {
         require(bitmap.width == 256 && bitmap.height == 256) {
             "Portrait encoder requires a 256 × 256 bitmap."
         }
-        val argb = IntArray(256 * 256)
-        bitmap.getPixels(argb, 0, 256, 0, 0, 256, 256)
-        val output = ByteArray(65536)
+        val output = java.io.ByteArrayOutputStream(87408)
+        for (size in intArrayOf(256, 128, 64, 32, 16, 8, 4, 2, 1)) {
+            val level = if (size == 256) bitmap
+                else Bitmap.createScaledBitmap(bitmap, size, size, true)
+            output.write(encodeLevel(level, size))
+            if (level !== bitmap && !level.isRecycled) level.recycle()
+        }
+        val encoded = output.toByteArray()
+        require(encoded.size == 87408) {
+            "Full portrait mip chain size mismatch: expected 87408 bytes, got ${encoded.size}."
+        }
+        return encoded
+    }
+
+    private fun encodeLevel(bitmap: Bitmap, size: Int): ByteArray {
+        val argb = IntArray(size * size)
+        bitmap.getPixels(argb, 0, size, 0, 0, size, size)
+        val blocks = maxOf(1, (size + 3) / 4)
+        val output = ByteArray(blocks * blocks * 16)
         var out = 0
-        for (by in 0 until 64) {
-            for (bx in 0 until 64) {
+        for (by in 0 until blocks) {
+            for (bx in 0 until blocks) {
                 val block = IntArray(16)
                 for (x in 0 until 4) for (y in 0 until 4) {
-                    block[x * 4 + y] = argb[(by * 4 + y) * 256 + bx * 4 + x]
+                    val sourceX = (bx * 4 + x).coerceAtMost(size - 1)
+                    val sourceY = (by * 4 + y).coerceAtMost(size - 1)
+                    block[x * 4 + y] = argb[sourceY * size + sourceX]
                 }
                 val alpha = encodeAlphaBlock(block)
                 val rgb = encodeRgbBlock(block)
