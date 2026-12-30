@@ -78,6 +78,15 @@ private fun PortraitEditorApp() {
     var exporting by remember { mutableStateOf(false) }
     var pendingPngExport by remember { mutableStateOf<Bitmap?>(null) }
     var showSettings by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    var selectedTheme by remember { mutableStateOf(context.getSharedPreferences("sai2k_settings", android.content.Context.MODE_PRIVATE).getString("appearance_theme", "Dark") ?: "Dark") }
+    val themeBackground = if (selectedTheme == "White") Color(0xFFF4F6FA) else if (selectedTheme == "Blue") Color(0xFF071426) else AppBackground
+    val themePanel = if (selectedTheme == "White") Color.White else if (selectedTheme == "Blue") Color(0xFF0D2340) else NavyPanel
+    val themeRaised = if (selectedTheme == "White") Color(0xFFE8EDF5) else if (selectedTheme == "Blue") Color(0xFF14345B) else NavyPanelRaised
+    val themeAccent = if (selectedTheme == "White") Color(0xFF2563EB) else if (selectedTheme == "Blue") Color(0xFF55A2FF) else BlueAccent
+    val themeText = if (selectedTheme == "White") Color(0xFF111827) else MainText
+    val themeMuted = if (selectedTheme == "White") Color(0xFF64748B) else MutedText
+    LaunchedEffect(selectedTheme) { context.getSharedPreferences("sai2k_settings", android.content.Context.MODE_PRIVATE).edit().putString("appearance_theme", selectedTheme).apply() }
     var replacementTargetCode by remember { mutableStateOf<String?>(null) }
     val replacementBitmaps = remember { mutableStateMapOf<String, Bitmap>() }
     val scope = rememberCoroutineScope()
@@ -257,7 +266,7 @@ private fun PortraitEditorApp() {
         selected.bitmap?.let { bitmap ->
             Dialog(onDismissRequest = { selectedPortrait = null }) {
                 Surface(
-                    color = NavyPanel,
+                    color = themePanel,
                     shape = RoundedCornerShape(22.dp),
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -266,7 +275,7 @@ private fun PortraitEditorApp() {
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Text("PORTRAIT PREVIEW", color = BlueAccent, style = MaterialTheme.typography.labelMedium)
+                        Text("PORTRAIT PREVIEW", color = themeAccent, style = MaterialTheme.typography.labelMedium)
                         val replacement = replacementBitmaps[selected.record.playerCode]
                         val displayedBitmap = replacement ?: bitmap
                         Image(
@@ -275,11 +284,11 @@ private fun PortraitEditorApp() {
                             modifier = Modifier.fillMaxWidth().height(300.dp),
                             contentScale = ContentScale.Fit
                         )
-                        Text("PLAYER CODE  ${selected.record.playerCode}", color = MainText, style = MaterialTheme.typography.titleMedium)
-                        Text("RECORD  ${selected.record.recordIndex}", color = MutedText, style = MaterialTheme.typography.bodySmall)
+                        Text("PLAYER CODE  ${selected.record.playerCode}", color = themeText, style = MaterialTheme.typography.titleMedium)
+                        Text("RECORD  ${selected.record.recordIndex}", color = themeMuted, style = MaterialTheme.typography.bodySmall)
                         if (replacement != null) {
-                            Text("PORTRAIT UPDATED · REPLACEMENT ACTIVE", color = BlueAccent, style = MaterialTheme.typography.labelMedium)
-                            Text("The gallery now displays your replacement image. It is staged in memory only.", color = MutedText, style = MaterialTheme.typography.bodySmall)
+                            Text("PORTRAIT UPDATED · REPLACEMENT ACTIVE", color = themeAccent, style = MaterialTheme.typography.labelMedium)
+                            Text("The gallery now displays your replacement image. It is staged in memory only.", color = themeMuted, style = MaterialTheme.typography.bodySmall)
                         }
                         Button(
                             onClick = {
@@ -287,7 +296,7 @@ private fun PortraitEditorApp() {
                                 imagePicker.launch(arrayOf("image/png", "image/jpeg"))
                             },
                             modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.buttonColors(containerColor = BlueAccent)
+                            colors = ButtonDefaults.buttonColors(containerColor = themeAccent)
                         ) { Text(if (replacement != null) "CHANGE REPLACEMENT IMAGE" else "IMPORT PNG / JPG") }
                         Button(
                             onClick = {
@@ -297,12 +306,12 @@ private fun PortraitEditorApp() {
                             },
                             enabled = !exporting,
                             modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.buttonColors(containerColor = NavyPanelRaised)
+                            colors = ButtonDefaults.buttonColors(containerColor = themeRaised)
                         ) { Text("EXPORT PNG") }
                         Button(
                             onClick = { selectedPortrait = null },
                             modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.buttonColors(containerColor = BlueAccent)
+                            colors = ButtonDefaults.buttonColors(containerColor = themeAccent)
                         ) { Text("CLOSE PREVIEW") }
                     }
                 }
@@ -313,7 +322,7 @@ private fun PortraitEditorApp() {
     if (showSettings) {
         Dialog(onDismissRequest = { showSettings = false }) {
             Surface(
-                color = NavyPanel,
+                color = themePanel,
                 shape = RoundedCornerShape(22.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -321,25 +330,35 @@ private fun PortraitEditorApp() {
                     modifier = Modifier.padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    Text("SETTINGS", color = MainText, style = MaterialTheme.typography.titleLarge)
-                    Text("GENERAL", color = BlueAccent, style = MaterialTheme.typography.labelMedium)
-                    Text("ABOUT SAI2K", color = MainText, style = MaterialTheme.typography.titleMedium)
-                    Text("SAI2K PORTRAIT EDITOR", color = MutedText, style = MaterialTheme.typography.bodySmall)
-                    Text("CREDITS", color = MainText, style = MaterialTheme.typography.titleMedium)
+                    Text("SETTINGS", color = themeText, style = MaterialTheme.typography.titleLarge)
+                    Text("GENERAL", color = themeAccent, style = MaterialTheme.typography.labelMedium)
+                    Text("ABOUT SAI2K", color = themeText, style = MaterialTheme.typography.titleMedium)
+                    Text("SAI2K PORTRAIT EDITOR", color = themeMuted, style = MaterialTheme.typography.bodySmall)
+                    Text("CREDITS", color = themeText, style = MaterialTheme.typography.titleMedium)
                     Text(
                         "Created and maintained by SAI2K. Please do not steal, rebrand, or claim this application as your own work. If you share or redistribute it, keep the original SAI2K credits and give proper credit to the creator.",
-                        color = MutedText, style = MaterialTheme.typography.bodySmall
+                        color = themeMuted, style = MaterialTheme.typography.bodySmall
                     )
                     Text(
                         "NBA 2K20 Mobile is a third-party game. This fan-made tool is not affiliated with or endorsed by 2K.",
-                        color = MutedText, style = MaterialTheme.typography.bodySmall
+                        color = themeMuted, style = MaterialTheme.typography.bodySmall
                     )
-                    Text("APPEARANCE", color = BlueAccent, style = MaterialTheme.typography.labelMedium)
-                    Text("App theme  ·  Dark", color = MainText, style = MaterialTheme.typography.bodyMedium)
+                    Text("APPEARANCE", color = themeAccent, style = MaterialTheme.typography.labelMedium)
+                    Text("Choose app theme", color = themeText, style = MaterialTheme.typography.bodyMedium)
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("Blue", "Dark", "White").forEach { option ->
+                            Button(
+                                onClick = { selectedTheme = option },
+                                modifier = Modifier.weight(1f),
+                                colors = ButtonDefaults.buttonColors(containerColor = if (selectedTheme == option) themeAccent else themeRaised)
+                            ) { Text(if (selectedTheme == option) "✓ $option" else option) }
+                        }
+                    }
+                    Text("Current theme: $selectedTheme", color = themeMuted, style = MaterialTheme.typography.bodySmall)
                     Button(
                         onClick = { showSettings = false },
                         modifier = Modifier.fillMaxWidth(),
-                        colors = ButtonDefaults.buttonColors(containerColor = BlueAccent)
+                        colors = ButtonDefaults.buttonColors(containerColor = themeAccent)
                     ) { Text("CLOSE SETTINGS") }
                 }
             }
@@ -348,13 +367,13 @@ private fun PortraitEditorApp() {
 
     MaterialTheme(
         colorScheme = darkColorScheme(
-            primary = BlueAccent,
+            primary = themeAccent,
             onPrimary = Color.White,
-            background = AppBackground,
-            surface = NavyPanel
+            background = themeBackground,
+            surface = themePanel
         )
     ) {
-        Surface(modifier = Modifier.fillMaxSize(), color = AppBackground) {
+        Surface(modifier = Modifier.fillMaxSize(), color = themeBackground) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -369,18 +388,18 @@ private fun PortraitEditorApp() {
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Surface(
-                        color = NavyPanelRaised,
+                        color = themeRaised,
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.clickable { showSettings = true }
                     ) {
-                        Text("☰", color = MainText, style = MaterialTheme.typography.titleLarge,
+                        Text("☰", color = themeText, style = MaterialTheme.typography.titleLarge,
                             modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp))
                     }
                     Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text("SAI2K", color = BlueAccent, style = MaterialTheme.typography.labelLarge)
-                        Text("PORTRAIT EDITOR", color = MainText, style = MaterialTheme.typography.headlineSmall)
+                        Text("SAI2K", color = themeAccent, style = MaterialTheme.typography.labelLarge)
+                        Text("PORTRAIT EDITOR", color = themeText, style = MaterialTheme.typography.headlineSmall)
                     }
-                    Surface(color = NavyPanelRaised, shape = RoundedCornerShape(50)) {
+                    Surface(color = themeRaised, shape = RoundedCornerShape(50)) {
                         Text(
                             "BETA 1.1",
                             color = Color(0xFFB8D4FF),
@@ -392,45 +411,45 @@ private fun PortraitEditorApp() {
 
                 Text(
                     "NBA 2K20 MOBILE  •  PORTRAIT WORKSPACE",
-                    color = MutedText,
+                    color = themeMuted,
                     style = MaterialTheme.typography.labelSmall
                 )
 
                 Column(
-                    modifier = Modifier.fillMaxWidth().background(NavyPanel, RoundedCornerShape(22.dp)).padding(18.dp),
+                    modifier = Modifier.fillMaxWidth().background(themePanel, RoundedCornerShape(22.dp)).padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text("01  /  SOURCE FILE", color = BlueAccent, style = MaterialTheme.typography.labelMedium)
-                    Text("PORTRAIT.CDF", color = MainText, style = MaterialTheme.typography.titleLarge)
-                    Text(cdfName, color = MutedText, style = MaterialTheme.typography.bodySmall)
+                    Text("01  /  SOURCE FILE", color = themeAccent, style = MaterialTheme.typography.labelMedium)
+                    Text("PORTRAIT.CDF", color = themeText, style = MaterialTheme.typography.titleLarge)
+                    Text(cdfName, color = themeMuted, style = MaterialTheme.typography.bodySmall)
                     Button(
                         onClick = { picker.launch(arrayOf("*/*")) },
                         enabled = !scanning,
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(13.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = BlueAccent)
+                        colors = ButtonDefaults.buttonColors(containerColor = themeAccent)
                     ) {
                         Text(if (scanning) "SCANNING CDF…" else "OPEN & SCAN PORTRAIT.CDF", color = Color.White)
                     }
                 }
 
                 Column(
-                    modifier = Modifier.fillMaxWidth().background(NavyPanel, RoundedCornerShape(22.dp)).padding(18.dp),
+                    modifier = Modifier.fillMaxWidth().background(themePanel, RoundedCornerShape(22.dp)).padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text("02  /  PORTRAIT DATABASE", color = BlueAccent, style = MaterialTheme.typography.labelMedium)
-                    Text("Player code index", color = MainText, style = MaterialTheme.typography.titleLarge)
+                    Text("02  /  PORTRAIT DATABASE", color = themeAccent, style = MaterialTheme.typography.labelMedium)
+                    Text("Player code index", color = themeText, style = MaterialTheme.typography.titleLarge)
                     if (currentIndex == null) {
                         Text("Open a CDF file to scan its records and build a read-only player-code index.", color = MutedText)
                     } else {
                         Text(
                             "${currentIndex.recordsScanned} records scanned  •  ${currentIndex.metadataRecords} metadata  •  ${currentIndex.textureRecords} texture records",
-                            color = MutedText,
+                            color = themeMuted,
                             style = MaterialTheme.typography.bodySmall
                         )
                         Text(
                             "${currentIndex.portraits.size} player-code matches found",
-                            color = MainText,
+                            color = themeText,
                             style = MaterialTheme.typography.titleMedium
                         )
                         OutlinedTextField(
@@ -443,19 +462,19 @@ private fun PortraitEditorApp() {
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedTextColor = MainText,
                                 unfocusedTextColor = MainText,
-                                focusedBorderColor = BlueAccent,
-                                unfocusedBorderColor = MutedText,
-                                focusedLabelColor = BlueAccent,
-                                unfocusedLabelColor = MutedText,
-                                cursorColor = BlueAccent
+                                focusedBorderColor = themeAccent,
+                                unfocusedBorderColor = themeMuted,
+                                focusedLabelColor = themeAccent,
+                                unfocusedLabelColor = themeMuted,
+                                cursorColor = themeAccent
                             )
                         )
-                        Text("Page ${safePage + 1} of $pageCount · ${pagePortraits.size} portraits", color = BlueAccent, style = MaterialTheme.typography.labelMedium)
+                        Text("Page ${safePage + 1} of $pageCount · ${pagePortraits.size} portraits", color = themeAccent, style = MaterialTheme.typography.labelMedium)
                         if (matchingPortraits.isEmpty()) {
                             Text("No matching player codes.", color = MutedText)
                         } else {
                             if (decodingPage) {
-                                Text("DECODING PAGE PREVIEWS…", color = BlueAccent, style = MaterialTheme.typography.labelSmall)
+                                Text("DECODING PAGE PREVIEWS…", color = themeAccent, style = MaterialTheme.typography.labelSmall)
                             }
                             decodedPage.chunked(4).forEach { rowItems ->
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -463,7 +482,7 @@ private fun PortraitEditorApp() {
                                         val displayBitmap = replacementBitmaps[item.record.playerCode] ?: item.bitmap
                                         Column(
                                             modifier = Modifier.weight(1f)
-                                                .background(NavyPanelRaised, RoundedCornerShape(12.dp))
+                                                .background(themeRaised, RoundedCornerShape(12.dp))
                                                 .clickable(enabled = displayBitmap != null) { selectedPortrait = item }
                                                 .padding(6.dp),
                                             horizontalAlignment = Alignment.CenterHorizontally,
@@ -479,13 +498,13 @@ private fun PortraitEditorApp() {
                                             } else {
                                                 Box(
                                                     modifier = Modifier.fillMaxWidth().height(76.dp)
-                                                        .background(AppBackground, RoundedCornerShape(8.dp)),
+                                                        .background(themeBackground, RoundedCornerShape(8.dp)),
                                                     contentAlignment = Alignment.Center
                                                 ) {
                                                     Text("ERROR", color = Color(0xFFFF8A8A), style = MaterialTheme.typography.labelSmall)
                                                 }
                                             }
-                                            Text(item.record.playerCode, color = MainText, style = MaterialTheme.typography.labelMedium)
+                                            Text(item.record.playerCode, color = themeText, style = MaterialTheme.typography.labelMedium)
                                             Text(if (replacementBitmaps.containsKey(item.record.playerCode)) "REPLACED" else "REC ${item.record.recordIndex}", color = if (replacementBitmaps.containsKey(item.record.playerCode)) BlueAccent else MutedText, style = MaterialTheme.typography.labelSmall)
                                         }
                                     }
@@ -496,29 +515,29 @@ private fun PortraitEditorApp() {
                                 Text("Some previews could not be decoded. Check the record format before replacement/export is enabled.", color = Color(0xFFFFB4A9), style = MaterialTheme.typography.bodySmall)
                             }
                             if (currentIndex.portraits.size > matchingPortraits.size && search.isBlank()) {
-                                Text("Browse 20 actual portrait previews per page.", color = MutedText, style = MaterialTheme.typography.bodySmall)
+                                Text("Browse 20 actual portrait previews per page.", color = themeMuted, style = MaterialTheme.typography.bodySmall)
                             }
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                Button(onClick = { currentPage = (safePage - 1).coerceAtLeast(0) }, enabled = safePage > 0, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = NavyPanelRaised)) { Text("PREVIOUS") }
-                                Button(onClick = { currentPage = (safePage + 1).coerceAtMost(pageCount - 1) }, enabled = safePage < pageCount - 1, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = BlueAccent)) { Text("NEXT") }
+                                Button(onClick = { currentPage = (safePage - 1).coerceAtLeast(0) }, enabled = safePage > 0, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = themeRaised)) { Text("PREVIOUS") }
+                                Button(onClick = { currentPage = (safePage + 1).coerceAtMost(pageCount - 1) }, enabled = safePage < pageCount - 1, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = themeAccent)) { Text("NEXT") }
                             }
                         }
                     }
                 }
 
                 Column(
-                    modifier = Modifier.fillMaxWidth().background(NavyPanel, RoundedCornerShape(22.dp)).padding(18.dp),
+                    modifier = Modifier.fillMaxWidth().background(themePanel, RoundedCornerShape(22.dp)).padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text("03  /  EXPORT", color = BlueAccent, style = MaterialTheme.typography.labelMedium)
-                    Text("Export edited CDF", color = MainText, style = MaterialTheme.typography.titleLarge)
-                    Text("Save location", color = MutedText, style = MaterialTheme.typography.labelSmall)
-                    Text("Choose where to save using Android Files.", color = MainText, style = MaterialTheme.typography.bodySmall)
-                    Text("Output filename", color = MutedText, style = MaterialTheme.typography.labelSmall)
-                    Text("PORTRAIT.CDF_edited", color = MainText, style = MaterialTheme.typography.bodyMedium)
+                    Text("03  /  EXPORT", color = themeAccent, style = MaterialTheme.typography.labelMedium)
+                    Text("Export edited CDF", color = themeText, style = MaterialTheme.typography.titleLarge)
+                    Text("Save location", color = themeMuted, style = MaterialTheme.typography.labelSmall)
+                    Text("Choose where to save using Android Files.", color = themeText, style = MaterialTheme.typography.bodySmall)
+                    Text("Output filename", color = themeMuted, style = MaterialTheme.typography.labelSmall)
+                    Text("PORTRAIT.CDF_edited", color = themeText, style = MaterialTheme.typography.bodyMedium)
                     Text(
                         "${replacementBitmaps.size} replacement(s) ready to export",
-                        color = MutedText,
+                        color = themeMuted,
                         style = MaterialTheme.typography.bodySmall
                     )
                     Button(
@@ -532,31 +551,31 @@ private fun PortraitEditorApp() {
                         enabled = !exporting && cdfBytes != null && index != null && replacementBitmaps.isNotEmpty(),
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(13.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = BlueAccent)
+                        colors = ButtonDefaults.buttonColors(containerColor = themeAccent)
                     ) {
                         Text(if (exporting) "SAVING…" else "PORTRAIT.CDF_edited  ·  SAVE")
                     }
                     Text(
                         "Tap SAVE to open Android Files, choose any available folder, then save PORTRAIT.CDF_edited. The original CDF is never overwritten.",
-                        color = MutedText,
+                        color = themeMuted,
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
 
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
-                    color = NavyPanelRaised,
+                    color = themeRaised,
                     shape = RoundedCornerShape(16.dp)
                 ) {
                     Column(modifier = Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text("CURRENT STATUS", color = BlueAccent, style = MaterialTheme.typography.labelSmall)
-                        Text(status, color = MainText, style = MaterialTheme.typography.bodySmall)
+                        Text("CURRENT STATUS", color = themeAccent, style = MaterialTheme.typography.labelSmall)
+                        Text(status, color = themeText, style = MaterialTheme.typography.bodySmall)
                     }
                 }
 
                 Text(
                     "Replacement previews are kept in memory until export. The app automatically creates and uses Download/Sai2kPortraitExport.",
-                    color = MutedText,
+                    color = themeMuted,
                     style = MaterialTheme.typography.labelSmall
                 )
                 Spacer(Modifier.height(8.dp))
