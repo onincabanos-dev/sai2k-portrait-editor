@@ -102,67 +102,109 @@ object PortraitTextureEncoder {
         var bestTables = IntArray(2)
         var bestSelectors = IntArray(16)
 
+        // ETC1 individual mode has two 4x2 / 2x4 sub-blocks.
+        // Fit each sub-block independently instead of using only its average.
         for (flip in 0..1) {
             val endpoints = IntArray(6)
             val tables = IntArray(2)
             val selectors = IntArray(16)
-            var score = 0.0
+            var flipScore = 0.0
+
             for (subset in 0..1) {
                 val members = (0 until 16).filter { i ->
                     val part = if (flip == 0) (i ushr 2) ushr 1 else (i and 3) ushr 1
                     part == subset
                 }
-                val avg = IntArray(3)
-                for (i in members) {
-                    val c = pixels[i]
-                    avg[0] += (c ushr 16) and 255
-                    avg[1] += (c ushr 8) and 255
-                    avg[2] += c and 255
-                }
-                for (k in 0..2) {
-                    endpoints[subset * 3 + k] =
-                        ((avg[k].toDouble() / members.size / 17.0).roundToInt()).coerceIn(0,15)
-                }
-                var localBest = Double.POSITIVE_INFINITY
-                var localTable = 0
-                val localSelectors = IntArray(16)
-                for (table in 0..7) {
-                    var tableScore = 0.0
-                    val candidateSelectors = IntArray(16)
-                    for (i in members) {
-                        val c = pixels[i]
-                        val source = intArrayOf((c ushr 16) and 255, (c ushr 8) and 255, c and 255)
-                        var pixelBest = Double.POSITIVE_INFINITY
-                        var pixelSelector = 0
-                        for (selector in 0..3) {
-                            val magnitude = modifiers[table][selector and 1]
-                            val delta = if ((selector and 2) != 0) -magnitude else magnitude
-                            var error = 0.0
-                            for (k in 0..2) {
-                                val reconstructed = (endpoints[subset * 3 + k] * 17 + delta).coerceIn(0,255)
-                                val d = source[k] - reconstructed
-                                error += d.toDouble() * d
-                            }
-                            if (error < pixelBest) {
-                                pixelBest = error
-                                pixelSelector = selector
-                            }
+                val channels = Array(3) { channel ->
+                    IntArray(members.size) { j ->
+                        val c = pixels[members[j]]
+                        when (channel) {
+                            0 -> (c ushr 16) and 255
+                            1 -> (c ushr 8) and 255
+                            else -> c and 255
                         }
-                        tableScore += pixelBest
-                        candidateSelectors[i] = pixelSelector
-                    }
-                    if (tableScore < localBest) {
-                        localBest = tableScore
-                        localTable = table
-                        for (i in members) localSelectors[i] = candidateSelectors[i]
                     }
                 }
-                score += localBest
-                tables[subset] = localTable
-                for (i in members) selectors[i] = localSelectors[i]
+
+                var subsetBestScore = Double.POSITIVE_INFINITY
+                var subsetBestEndpoint = IntArray(3)
+                var subsetBestTable = 0
+                var subsetBestSelectors = IntArray(16)
+
+                for (table in 0..7) {
+                    val endpoint = IntArray(3) { channel ->
+                        (channels[channel].average() / 17.0).roundToInt().coerceIn(0, 15)
+                    }
+                    val localSelectors = IntArray(members.size)
+
+                    // Alternate selector assignment and least-squares endpoint fitting.
+                    // A few passes substantially improve gradients and skin-tone detail
+                    // without the cost of a brute-force 4-bit RGB search.
+                    repeat(3) {
+                        for (j in members.indices) {
+                            var pixelBest = Double.POSITIVE_INFINITY
+                            var selected = 0
+                            for (selector in 0..3) {
+                                val magnitude = modifiers[table][selector and 1]
+                                val delta = if ((selector and 2) != 0) -magnitude else magnitude
+                                var error = 0.0
+                                for (channel in 0..2) {
+                                    val reconstructed = (endpoint[channel] * 17 + delta).coerceIn(0, 255)
+                                    val d = channels[channel][j] - reconstructed
+                                    error += d.toDouble() * d
+                                }
+                                if (error < pixelBest) {
+                                    pixelBest = error
+                                    selected = selector
+                                }
+                            }
+                            localSelectors[j] = selected
+                        }
+
+                        for (channel in 0..2) {
+                            var adjustedTotal = 0.0
+                            for (j in members.indices) {
+                                val selector = localSelectors[j]
+                                val magnitude = modifiers[table][selector and 1]
+                                val delta = if ((selector and 2) != 0) -magnitude else magnitude
+                                adjustedTotal += (channels[channel][j] - delta).coerceIn(0, 255)
+                            }
+                            endpoint[channel] =
+                                (adjustedTotal / members.size / 17.0).roundToInt().coerceIn(0, 15)
+                        }
+                    }
+
+                    var score = 0.0
+                    for (j in members.indices) {
+                        val selector = localSelectors[j]
+                        val magnitude = modifiers[table][selector and 1]
+                        val delta = if ((selector and 2) != 0) -magnitude else magnitude
+                        for (channel in 0..2) {
+                            val reconstructed = (endpoint[channel] * 17 + delta).coerceIn(0, 255)
+                            val d = channels[channel][j] - reconstructed
+                            score += d.toDouble() * d
+                        }
+                    }
+
+                    if (score < subsetBestScore) {
+                        subsetBestScore = score
+                        subsetBestEndpoint = endpoint.copyOf()
+                        subsetBestTable = table
+                        subsetBestSelectors = IntArray(16)
+                        for (j in members.indices) {
+                            subsetBestSelectors[members[j]] = localSelectors[j]
+                        }
+                    }
+                }
+
+                for (channel in 0..2) endpoints[subset * 3 + channel] = subsetBestEndpoint[channel]
+                tables[subset] = subsetBestTable
+                for (i in members) selectors[i] = subsetBestSelectors[i]
+                flipScore += subsetBestScore
             }
-            if (score < bestScore) {
-                bestScore = score
+
+            if (flipScore < bestScore) {
+                bestScore = flipScore
                 bestFlip = flip
                 bestEndpoints = endpoints
                 bestTables = tables
