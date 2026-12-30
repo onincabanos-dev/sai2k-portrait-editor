@@ -76,6 +76,7 @@ private fun PortraitEditorApp() {
     var selectedPortrait by remember { mutableStateOf<DecodedPortrait?>(null) }
     var scanning by remember { mutableStateOf(false) }
     var exporting by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
     var replacementTargetCode by remember { mutableStateOf<String?>(null) }
     val replacementBitmaps = remember { mutableStateMapOf<String, Bitmap>() }
     val scope = rememberCoroutineScope()
@@ -267,6 +268,42 @@ private fun PortraitEditorApp() {
         }
     }
 
+    if (showSettings) {
+        Dialog(onDismissRequest = { showSettings = false }) {
+            Surface(
+                color = NavyPanel,
+                shape = RoundedCornerShape(22.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    Text("SETTINGS", color = MainText, style = MaterialTheme.typography.titleLarge)
+                    Text("GENERAL", color = BlueAccent, style = MaterialTheme.typography.labelMedium)
+                    Text("ABOUT SAI2K", color = MainText, style = MaterialTheme.typography.titleMedium)
+                    Text("SAI2K PORTRAIT EDITOR", color = MutedText, style = MaterialTheme.typography.bodySmall)
+                    Text("CREDITS", color = MainText, style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        "Created and maintained by SAI2K. Please do not steal, rebrand, or claim this application as your own work. If you share or redistribute it, keep the original SAI2K credits and give proper credit to the creator.",
+                        color = MutedText, style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        "NBA 2K20 Mobile is a third-party game. This fan-made tool is not affiliated with or endorsed by 2K.",
+                        color = MutedText, style = MaterialTheme.typography.bodySmall
+                    )
+                    Text("APPEARANCE", color = BlueAccent, style = MaterialTheme.typography.labelMedium)
+                    Text("App theme  ·  Dark", color = MainText, style = MaterialTheme.typography.bodyMedium)
+                    Button(
+                        onClick = { showSettings = false },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = BlueAccent)
+                    ) { Text("CLOSE SETTINGS") }
+                }
+            }
+        }
+    }
+
     MaterialTheme(
         colorScheme = darkColorScheme(
             primary = BlueAccent,
@@ -287,9 +324,17 @@ private fun PortraitEditorApp() {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                    Surface(
+                        color = NavyPanelRaised,
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.clickable { showSettings = true }
+                    ) {
+                        Text("☰", color = MainText, style = MaterialTheme.typography.titleLarge,
+                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp))
+                    }
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text("SAI2K", color = BlueAccent, style = MaterialTheme.typography.labelLarge)
                         Text("PORTRAIT EDITOR", color = MainText, style = MaterialTheme.typography.headlineSmall)
                     }
@@ -451,25 +496,6 @@ private fun PortraitEditorApp() {
                     }
                     Text(
                         "Tap SAVE to open Android Files, choose any available folder, then save PORTRAIT.CDF_edited. The original CDF is never overwritten.",
-                        color = MutedText,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-
-                Column(
-                    modifier = Modifier.fillMaxWidth().background(NavyPanel, RoundedCornerShape(22.dp)).padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text("CREDITS & OWNERSHIP", color = BlueAccent, style = MaterialTheme.typography.labelMedium)
-                    Text("SAI2K", color = MainText, style = MaterialTheme.typography.titleLarge)
-                    Text("SAI2K PORTRAIT EDITOR", color = BlueAccent, style = MaterialTheme.typography.labelMedium)
-                    Text(
-                        "Created and maintained by SAI2K. Please do not steal, rebrand, or claim this application as your own work. If you share or redistribute it, keep the original SAI2K credits and give proper credit to the creator.",
-                        color = MutedText,
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                    Text(
-                        "NBA 2K20 Mobile is a third-party game. This fan-made tool is not affiliated with or endorsed by 2K.",
                         color = MutedText,
                         style = MaterialTheme.typography.bodySmall
                     )
