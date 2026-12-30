@@ -76,6 +76,7 @@ private fun PortraitEditorApp() {
     var selectedPortrait by remember { mutableStateOf<DecodedPortrait?>(null) }
     var scanning by remember { mutableStateOf(false) }
     var exporting by remember { mutableStateOf(false) }
+    var pendingPngExport by remember { mutableStateOf<Bitmap?>(null) }
     var showSettings by remember { mutableStateOf(false) }
     var replacementTargetCode by remember { mutableStateOf<String?>(null) }
     val replacementBitmaps = remember { mutableStateMapOf<String, Bitmap>() }
@@ -128,6 +129,37 @@ private fun PortraitEditorApp() {
                     } finally {
                         exporting = false
                     }
+                }
+            }
+        }
+    }
+
+    val savePngLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("image/png")
+    ) { destinationUri: Uri? ->
+        val bitmapToSave = pendingPngExport
+        pendingPngExport = null
+        if (destinationUri == null) {
+            status = "PNG export cancelled."
+        } else if (bitmapToSave == null) {
+            status = "PNG export unavailable. Reopen the portrait preview and try again."
+        } else {
+            scope.launch {
+                exporting = true
+                status = "Saving portrait PNG to the selected location…"
+                try {
+                    withContext(Dispatchers.IO) {
+                        context.contentResolver.openOutputStream(destinationUri, "w")?.use { output ->
+                            val saved = bitmapToSave.compress(Bitmap.CompressFormat.PNG, 100, output)
+                            require(saved) { "Android could not encode the portrait as PNG." }
+                            output.flush()
+                        } ?: error("Android Files could not open the selected destination.")
+                    }
+                    status = "PORTRAIT PNG SAVED"
+                } catch (error: Exception) {
+                    status = "PNG export failed: ${error.message ?: "Unknown error"}"
+                } finally {
+                    exporting = false
                 }
             }
         }
@@ -257,6 +289,16 @@ private fun PortraitEditorApp() {
                             modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(containerColor = BlueAccent)
                         ) { Text(if (replacement != null) "CHANGE REPLACEMENT IMAGE" else "IMPORT PNG / JPG") }
+                        Button(
+                            onClick = {
+                                val bitmapToSave = replacementBitmaps[selected.record.playerCode] ?: bitmap
+                                pendingPngExport = bitmapToSave
+                                savePngLauncher.launch("PORTRAIT_${selected.record.playerCode}.png")
+                            },
+                            enabled = !exporting,
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = NavyPanelRaised)
+                        ) { Text("EXPORT PNG") }
                         Button(
                             onClick = { selectedPortrait = null },
                             modifier = Modifier.fillMaxWidth(),
