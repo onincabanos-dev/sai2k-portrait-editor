@@ -42,11 +42,6 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.content.ContentValues
-import android.os.Build
-import android.os.Environment
-import android.provider.MediaStore
-import java.io.File
 
 private val AppBackground = Color(0xFF070B13)
 private val NavyPanel = Color(0xFF101A2A)
@@ -81,6 +76,38 @@ private fun PortraitEditorApp() {
     val replacementBitmaps = remember { mutableStateMapOf<String, Bitmap>() }
     val scope = rememberCoroutineScope()
     val context = androidx.compose.ui.platform.LocalContext.current
+
+    val saveCdfLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/octet-stream")
+    ) { destinationUri: Uri? ->
+        if (destinationUri == null) {
+            status = "Save cancelled. No output file was created."
+        } else {
+            val source = cdfBytes
+            val sourceIndex = index
+            val stagedReplacements = replacementBitmaps.toMap()
+            if (source == null || sourceIndex == null || stagedReplacements.isEmpty()) {
+                status = "Open a CDF and import at least one replacement first."
+            } else {
+                scope.launch {
+                    exporting = true
+                    status = "Rebuilding CDF and saving to the selected location…"
+                    try {
+                        withContext(Dispatchers.IO) {
+                            context.contentResolver.openOutputStream(destinationUri, "w")?.use { output ->
+                                CdfWriter.writeTo(source, sourceIndex, stagedReplacements, output)
+                            } ?: error("Android Files could not open the selected destination.")
+                        }
+                        status = "PORTRAIT.CDF SAVED · PORTRAIT.CDF_edited"
+                    } catch (error: Exception) {
+                        status = "Save failed: ${error.message ?: "Unknown error"}. Original CDF remains untouched."
+                    } finally {
+                        exporting = false
+                    }
+                }
+            }
+        }
+    }
 
     val picker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
@@ -374,80 +401,21 @@ private fun PortraitEditorApp() {
                 ) {
                     Text("03  /  EXPORT", color = BlueAccent, style = MaterialTheme.typography.labelMedium)
                     Text("Export edited CDF", color = MainText, style = MaterialTheme.typography.titleLarge)
-                    Text("Destination folder", color = MutedText, style = MaterialTheme.typography.labelSmall)
-                    Text("/storage/emulated/0/Download/Sai2kPortraitExport/", color = MainText, style = MaterialTheme.typography.bodySmall)
+                    Text("Save location", color = MutedText, style = MaterialTheme.typography.labelSmall)
+                    Text("Choose where to save using Android Files.", color = MainText, style = MaterialTheme.typography.bodySmall)
                     Text("Output filename", color = MutedText, style = MaterialTheme.typography.labelSmall)
                     Text("PORTRAIT.CDF_edited", color = MainText, style = MaterialTheme.typography.bodyMedium)
                     Text(
-                        "Automatic destination · ${replacementBitmaps.size} replacement(s) staged",
+                        "${replacementBitmaps.size} replacement(s) ready to export",
                         color = MutedText,
                         style = MaterialTheme.typography.bodySmall
                     )
                     Button(
                         onClick = {
-                            val source = cdfBytes
-                            val sourceIndex = index
-                            if (source == null || sourceIndex == null || replacementBitmaps.isEmpty()) {
+                            if (cdfBytes == null || index == null || replacementBitmaps.isEmpty()) {
                                 status = "Open a CDF and import at least one replacement first."
                             } else {
-                                scope.launch {
-                                    exporting = true
-                                    status = "Rebuilding CDF and validating replacement records…"
-                                    try {
-                                        withContext(Dispatchers.IO) {
-                                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                                                val resolver = context.contentResolver
-                                                val collection = MediaStore.Files.getContentUri("external")
-                                                resolver.query(
-                                                    collection,
-                                                    arrayOf(MediaStore.MediaColumns._ID),
-                                                    "${MediaStore.MediaColumns.DISPLAY_NAME}=? AND ${MediaStore.MediaColumns.RELATIVE_PATH}=?",
-                                                    arrayOf("PORTRAIT.CDF_edited", "Download/Sai2kPortraitExport/"),
-                                                    null
-                                                )?.use { cursor ->
-                                                    val idColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
-                                                    while (cursor.moveToNext()) {
-                                                        val oldUri = Uri.withAppendedPath(collection, cursor.getLong(idColumn).toString())
-                                                        resolver.delete(oldUri, null, null)
-                                                    }
-                                                }
-                                                val values = ContentValues().apply {
-                                                    put(MediaStore.MediaColumns.DISPLAY_NAME, "PORTRAIT.CDF_edited")
-                                                    put(MediaStore.MediaColumns.MIME_TYPE, "application/octet-stream")
-                                                    put(MediaStore.MediaColumns.RELATIVE_PATH, "Download/Sai2kPortraitExport/")
-                                                    put(MediaStore.MediaColumns.IS_PENDING, 1)
-                                                }
-                                                val fileUri = resolver.insert(collection, values)
-                                                    ?: error("Android could not create Sai2kPortraitExport.")
-                                                try {
-                                                    resolver.openOutputStream(fileUri, "w")?.use { output ->
-                                                        CdfWriter.writeTo(source, sourceIndex, replacementBitmaps.toMap(), output)
-                                                    } ?: error("Android could not write the output file.")
-                                                    values.clear()
-                                                    values.put(MediaStore.MediaColumns.IS_PENDING, 0)
-                                                    resolver.update(fileUri, values, null, null)
-                                                } catch (e: Exception) {
-                                                    resolver.delete(fileUri, null, null)
-                                                    throw e
-                                                }
-                                            } else {
-                                                @Suppress("DEPRECATION")
-                                                val folder = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Sai2kPortraitExport")
-                                                if (!folder.exists() && !folder.mkdirs()) {
-                                                    error("Could not create /storage/emulated/0/Download/Sai2kPortraitExport/.")
-                                                }
-                                                File(folder, "PORTRAIT.CDF_edited").outputStream().use { output ->
-                                                    CdfWriter.writeTo(source, sourceIndex, replacementBitmaps.toMap(), output)
-                                                }
-                                            }
-                                        }
-                                        status = "EXPORT SUCCESS · PORTRAIT.CDF_edited saved. Original CDF remains untouched."
-                                    } catch (error: Exception) {
-                                        status = "Export stopped safely: ${error.message ?: "Unknown error"}. Original CDF remains untouched."
-                                    } finally {
-                                        exporting = false
-                                    }
-                                }
+                                saveCdfLauncher.launch("PORTRAIT.CDF_edited")
                             }
                         },
                         enabled = !exporting && cdfBytes != null && index != null && replacementBitmaps.isNotEmpty(),
@@ -455,10 +423,10 @@ private fun PortraitEditorApp() {
                         shape = RoundedCornerShape(13.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = BlueAccent)
                     ) {
-                        Text(if (exporting) "REBUILDING & EXPORTING…" else "EXPORT EDITED CDF")
+                        Text(if (exporting) "SAVING…" else "PORTRAIT.CDF_edited  ·  SAVE")
                     }
                     Text(
-                        "The app rebuilds a copy, validates its record structure and replacement previews, then saves PORTRAIT.CDF_edited. The source file is never overwritten.",
+                        "Tap SAVE to open Android Files, choose any available folder, then save PORTRAIT.CDF_edited. The original CDF is never overwritten.",
                         color = MutedText,
                         style = MaterialTheme.typography.bodySmall
                     )
