@@ -68,6 +68,7 @@ private fun PortraitEditorApp() {
                 scanning = true
                 index = null
                 search = ""
+                currentPage = 0
                 cdfName = uri.lastPathSegment ?: "PORTRAIT.CDF selected"
                 status = "Reading and validating CDF records. Please wait…"
                 try {
@@ -91,9 +92,12 @@ private fun PortraitEditorApp() {
     val matchingPortraits = remember(currentIndex, search) {
         currentIndex?.portraits
             ?.filter { search.isBlank() || it.playerCode.contains(search.trim()) }
-            ?.take(100)
             .orEmpty()
     }
+    val pageSize = 20
+    val pageCount = maxOf(1, (matchingPortraits.size + pageSize - 1) / pageSize)
+    val safePage = currentPage.coerceIn(0, pageCount - 1)
+    val pagePortraits = matchingPortraits.drop(safePage * pageSize).take(pageSize)
 
     MaterialTheme(
         colorScheme = darkColorScheme(
@@ -176,7 +180,7 @@ private fun PortraitEditorApp() {
                         )
                         OutlinedTextField(
                             value = search,
-                            onValueChange = { search = it.filter(Char::isDigit).take(4) },
+                            onValueChange = { search = it.filter(Char::isDigit).take(4); currentPage = 0 },
                             modifier = Modifier.fillMaxWidth(),
                             label = { Text("Search player code") },
                             singleLine = true,
