@@ -61,14 +61,23 @@ object CdfWriter {
                 }
                 System.arraycopy(replacementPayload, 0, raw, 0, PAYLOAD_SIZE)
                 val compressedOutput = java.io.ByteArrayOutputStream()
-                DeflaterOutputStream(compressedOutput, Deflater(Deflater.DEFAULT_COMPRESSION, false)).use {
+                DeflaterOutputStream(compressedOutput, Deflater(Deflater.BEST_COMPRESSION, false)).use {
                     it.write(raw)
                 }
                 val newCompressed = compressedOutput.toByteArray()
-                val header = original.copyOfRange(offset, offset + HEADER_SIZE)
-                writeU32(header, 8, (HEADER_SIZE + newCompressed.size).toLong())
-                destination.write(header)
+                val originalPayloadSize = end - (offset + HEADER_SIZE)
+
+                // CDF records can contain zero-filled reserved space after the
+                // zlib stream. Keep the original record length so every later
+                // record remains at its original absolute file offset.
+                require(newCompressed.size <= originalPayloadSize) {
+                    "Replacement for player record $recordIndex is larger than its original CDF slot. Export cancelled safely."
+                }
+
+                destination.write(original, offset, HEADER_SIZE)
                 destination.write(newCompressed)
+                val paddingSize = originalPayloadSize - newCompressed.size
+                if (paddingSize > 0) destination.write(ByteArray(paddingSize))
                 replacedRecords++
             }
             offset = end
@@ -87,10 +96,4 @@ object CdfWriter {
             ((bytes[offset + 2].toLong() and 255) shl 8) or
             (bytes[offset + 3].toLong() and 255)
 
-    private fun writeU32(bytes: ByteArray, offset: Int, value: Long) {
-        bytes[offset] = (value ushr 24).toByte()
-        bytes[offset + 1] = (value ushr 16).toByte()
-        bytes[offset + 2] = (value ushr 8).toByte()
-        bytes[offset + 3] = value.toByte()
-    }
 }
