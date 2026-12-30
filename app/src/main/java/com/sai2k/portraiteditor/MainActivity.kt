@@ -1,6 +1,7 @@
 package com.sai2k.portraiteditor
 
 import android.net.Uri
+import android.provider.DocumentsContract
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -71,6 +72,8 @@ private fun PortraitEditorApp() {
     var decodingPage by remember { mutableStateOf(false) }
     var selectedPortrait by remember { mutableStateOf<DecodedPortrait?>(null) }
     var scanning by remember { mutableStateOf(false) }
+    var exporting by remember { mutableStateOf(false) }
+    var exportFolderUri by remember { mutableStateOf<Uri?>(null) }
     var replacementTargetCode by remember { mutableStateOf<String?>(null) }
     val replacementBitmaps = remember { mutableStateMapOf<String, Bitmap>() }
     val scope = rememberCoroutineScope()
@@ -103,6 +106,24 @@ private fun PortraitEditorApp() {
                 } finally {
                     scanning = false
                 }
+            }
+        }
+    }
+
+    val exportFolderPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                        android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                )
+                exportFolderUri = uri
+                status = "Export folder selected. Ready to rebuild and save the edited CDF."
+            } catch (error: Exception) {
+                status = "Could not access export folder: ${error.message ?: "permission error"}"
             }
         }
     }
@@ -373,19 +394,82 @@ private fun PortraitEditorApp() {
                     Text("Output filename", color = MutedText, style = MaterialTheme.typography.labelSmall)
                     Text("PORTRAIT.CDF_edited", color = MainText, style = MaterialTheme.typography.bodyMedium)
                     Button(
-                        onClick = { },
-                        enabled = false,
+                        onClick = { exportFolderPicker.launch(null) },
+                        enabled = !exporting,
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(13.dp),
-                        colors = ButtonDefaults.buttonColors(
-                            disabledContainerColor = NavyPanelRaised,
-                            disabledContentColor = MutedText
-                        )
+                        colors = ButtonDefaults.buttonColors(containerColor = NavyPanelRaised)
                     ) {
-                        Text("EXPORT EDITED CDF · COMING SOON")
+                        Text(if (exportFolderUri == null) "CHOOSE EXPORT FOLDER" else "CHANGE EXPORT FOLDER")
                     }
                     Text(
-                        "Export stays locked until CDF rebuilding and game-format validation pass. Your original PORTRAIT.CDF is never overwritten.",
+                        if (exportFolderUri == null) "Choose or create the Sai2kPortraitExport folder in internal storage."
+                        else "Export folder selected. Replacements staged: ${replacementBitmaps.size}",
+                        color = MutedText,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Button(
+                        onClick = {
+                            val source = cdfBytes
+                            val sourceIndex = index
+                            val destination = exportFolderUri
+                            if (source == null || sourceIndex == null || destination == null || replacementBitmaps.isEmpty()) {
+                                status = "Open a CDF, import at least one replacement, and choose an export folder."
+                            } else {
+                                scope.launch {
+                                    exporting = true
+                                    status = "Rebuilding CDF and validating replacement records…"
+                                    try {
+                                        val rebuilt = withContext(Dispatchers.IO) {
+                                            CdfWriter.rebuild(source, sourceIndex, replacementBitmaps.toMap())
+                                        }
+                                        withContext(Dispatchers.IO) {
+                                            val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(
+                                                destination,
+                                                DocumentsContract.getTreeDocumentId(destination)
+                                            )
+                                            context.contentResolver.query(
+                                                childrenUri,
+                                                arrayOf(DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME),
+                                                null, null, null
+                                            )?.use { cursor ->
+                                                val idColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DOCUMENT_ID)
+                                                val nameColumn = cursor.getColumnIndexOrThrow(DocumentsContract.Document.COLUMN_DISPLAY_NAME)
+                                                while (cursor.moveToNext()) {
+                                                    if (cursor.getString(nameColumn) == "PORTRAIT.CDF_edited") {
+                                                        val existing = DocumentsContract.buildDocumentUriUsingTree(destination, cursor.getString(idColumn))
+                                                        DocumentsContract.deleteDocument(context.contentResolver, existing)
+                                                        break
+                                                    }
+                                                }
+                                            }
+                                            val fileUri = DocumentsContract.createDocument(
+                                                context.contentResolver,
+                                                destination,
+                                                "application/octet-stream",
+                                                "PORTRAIT.CDF_edited"
+                                            ) ?: error("Android could not create the output file.")
+                                            context.contentResolver.openOutputStream(fileUri, "w")?.use { it.write(rebuilt) }
+                                                ?: error("Android could not write the output file.")
+                                        }
+                                        status = "EXPORT SUCCESS · PORTRAIT.CDF_edited saved. Original CDF remains untouched."
+                                    } catch (error: Exception) {
+                                        status = "Export stopped safely: ${error.message ?: "Unknown error"}. Original CDF remains untouched."
+                                    } finally {
+                                        exporting = false
+                                    }
+                                }
+                            }
+                        },
+                        enabled = !exporting && cdfBytes != null && index != null && exportFolderUri != null && replacementBitmaps.isNotEmpty(),
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(13.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = BlueAccent)
+                    ) {
+                        Text(if (exporting) "REBUILDING & EXPORTING…" else "EXPORT EDITED CDF")
+                    }
+                    Text(
+                        "The app rebuilds a copy, validates its record structure and replacement previews, then saves PORTRAIT.CDF_edited. The source file is never overwritten.",
                         color = MutedText,
                         style = MaterialTheme.typography.bodySmall
                     )
@@ -422,7 +506,7 @@ private fun PortraitEditorApp() {
                 }
 
                 Text(
-                    "Replacement previews are currently kept in memory. Export becomes available after the CDF rebuild is verified.",
+                    "Replacement previews are kept in memory until export. Choose the export folder before rebuilding.",
                     color = MutedText,
                     style = MaterialTheme.typography.labelSmall
                 )
