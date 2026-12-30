@@ -7,7 +7,11 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -34,6 +38,7 @@ import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import android.graphics.Bitmap
 
 private val AppBackground = Color(0xFF070B13)
 private val NavyPanel = Color(0xFF101A2A)
@@ -41,6 +46,8 @@ private val NavyPanelRaised = Color(0xFF15243A)
 private val BlueAccent = Color(0xFF438BFF)
 private val MainText = Color(0xFFF4F7FC)
 private val MutedText = Color(0xFF8998AC)
+
+private data class DecodedPortrait(val record: PortraitRecord, val bitmap: Bitmap?, val error: String? = null)
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -56,6 +63,9 @@ private fun PortraitEditorApp() {
     var search by remember { mutableStateOf("") }
     var currentPage by remember { mutableIntStateOf(0) }
     var index by remember { mutableStateOf<CdfIndex?>(null) }
+    var cdfBytes by remember { mutableStateOf<ByteArray?>(null) }
+    var decodedPage by remember { mutableStateOf<List<DecodedPortrait>>(emptyList()) }
+    var decodingPage by remember { mutableStateOf(false) }
     var scanning by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -67,6 +77,8 @@ private fun PortraitEditorApp() {
             scope.launch {
                 scanning = true
                 index = null
+                cdfBytes = null
+                decodedPage = emptyList()
                 search = ""
                 currentPage = 0
                 cdfName = uri.lastPathSegment ?: "PORTRAIT.CDF selected"
@@ -75,10 +87,11 @@ private fun PortraitEditorApp() {
                     val result = withContext(Dispatchers.IO) {
                         val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
                             ?: error("Android could not open the selected file.")
-                        CdfReader.scan(bytes)
+                        CdfReader.scan(bytes) to bytes
                     }
-                    index = result
-                    status = "Read-only scan complete. Original CDF was not modified."
+                    index = result.first
+                    cdfBytes = result.second
+                    status = "Read-only scan complete. Loading portrait previews…"
                 } catch (error: Exception) {
                     status = "Scan stopped safely: ${error.message ?: "Unknown error"}. Original CDF was not modified."
                 } finally {
@@ -98,6 +111,28 @@ private fun PortraitEditorApp() {
     val pageCount = maxOf(1, (matchingPortraits.size + pageSize - 1) / pageSize)
     val safePage = currentPage.coerceIn(0, pageCount - 1)
     val pagePortraits = matchingPortraits.drop(safePage * pageSize).take(pageSize)
+
+    LaunchedEffect(currentIndex, safePage, search, cdfBytes) {
+        val source = cdfBytes
+        if (currentIndex == null || source == null) {
+            decodedPage = emptyList()
+        } else {
+            decodingPage = true
+            decodedPage = emptyList()
+            val decoded = withContext(Dispatchers.IO) {
+                pagePortraits.map { record ->
+                    try {
+                        DecodedPortrait(record, PortraitTextureDecoder.decode(source, record))
+                    } catch (e: Exception) {
+                        DecodedPortrait(record, null, e.message ?: "Decode failed")
+                    }
+                }
+            }
+            decodedPage = decoded
+            decodingPage = false
+            status = "Page ${safePage + 1} preview decode complete. Original CDF remains unchanged."
+        }
+    }
 
     MaterialTheme(
         colorScheme = darkColorScheme(
@@ -198,20 +233,47 @@ private fun PortraitEditorApp() {
                         if (matchingPortraits.isEmpty()) {
                             Text("No matching player codes.", color = MutedText)
                         } else {
-                            pagePortraits.forEach { portrait ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth()
-                                        .background(NavyPanelRaised, RoundedCornerShape(12.dp))
-                                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text("PLAYER CODE  ${portrait.playerCode}", color = MainText)
-                                    Text("RECORD ${portrait.recordIndex}", color = BlueAccent, style = MaterialTheme.typography.labelSmall)
+                            if (decodingPage) {
+                                Text("DECODING PAGE PREVIEWS…", color = BlueAccent, style = MaterialTheme.typography.labelSmall)
+                            }
+                            decodedPage.chunked(4).forEach { rowItems ->
+                                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    rowItems.forEach { item ->
+                                        Column(
+                                            modifier = Modifier.weight(1f)
+                                                .background(NavyPanelRaised, RoundedCornerShape(12.dp))
+                                                .padding(6.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                                        ) {
+                                            if (item.bitmap != null) {
+                                                Image(
+                                                    bitmap = item.bitmap.asImageBitmap(),
+                                                    contentDescription = "Portrait ${item.record.playerCode}",
+                                                    modifier = Modifier.fillMaxWidth().height(76.dp),
+                                                    contentScale = ContentScale.Fit
+                                                )
+                                            } else {
+                                                Box(
+                                                    modifier = Modifier.fillMaxWidth().height(76.dp)
+                                                        .background(AppBackground, RoundedCornerShape(8.dp)),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Text("ERROR", color = Color(0xFFFF8A8A), style = MaterialTheme.typography.labelSmall)
+                                                }
+                                            }
+                                            Text(item.record.playerCode, color = MainText, style = MaterialTheme.typography.labelMedium)
+                                            Text("REC ${item.record.recordIndex}", color = MutedText, style = MaterialTheme.typography.labelSmall)
+                                        }
+                                    }
+                                    repeat(4 - rowItems.size) { Spacer(Modifier.weight(1f)) }
                                 }
                             }
+                            if (decodedPage.any { it.bitmap == null }) {
+                                Text("Some previews could not be decoded. Check the record format before replacement/export is enabled.", color = Color(0xFFFFB4A9), style = MaterialTheme.typography.bodySmall)
+                            }
                             if (currentIndex.portraits.size > matchingPortraits.size && search.isBlank()) {
-                                Text("Use Previous and Next to browse 20 portraits per page.", color = MutedText, style = MaterialTheme.typography.bodySmall)
+                                Text("Browse 20 actual portrait previews per page.", color = MutedText, style = MaterialTheme.typography.bodySmall)
                             }
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Button(onClick = { currentPage = (safePage - 1).coerceAtLeast(0) }, enabled = safePage > 0, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = NavyPanelRaised)) { Text("PREVIOUS") }
