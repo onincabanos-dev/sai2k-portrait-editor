@@ -87,6 +87,9 @@ private fun PortraitEditorApp() {
         "Purple" -> Color(0xFF160F24)
         "Red" -> Color(0xFF1D0B10)
         "AMOLED Black" -> Color.Black
+        "Sunset Orange" -> Color(0xFF1C120D)
+        "Emerald Green" -> Color(0xFF071A15)
+        "Rose Pink" -> Color(0xFF1B1018)
         else -> AppBackground
     }
     val themePanel = when (selectedTheme) {
@@ -96,6 +99,9 @@ private fun PortraitEditorApp() {
         "Purple" -> Color(0xFF251735)
         "Red" -> Color(0xFF30151B)
         "AMOLED Black" -> Color(0xFF080808)
+        "Sunset Orange" -> Color(0xFF2B1B12)
+        "Emerald Green" -> Color(0xFF102A21)
+        "Rose Pink" -> Color(0xFF2B1925)
         else -> NavyPanel
     }
     val themeRaised = when (selectedTheme) {
@@ -105,6 +111,9 @@ private fun PortraitEditorApp() {
         "Purple" -> Color(0xFF38234D)
         "Red" -> Color(0xFF482029)
         "AMOLED Black" -> Color(0xFF141414)
+        "Sunset Orange" -> Color(0xFF43291A)
+        "Emerald Green" -> Color(0xFF194033)
+        "Rose Pink" -> Color(0xFF43263A)
         else -> NavyPanelRaised
     }
     val themeAccent = when (selectedTheme) {
@@ -114,6 +123,9 @@ private fun PortraitEditorApp() {
         "Purple" -> Color(0xFFB58AFF)
         "Red" -> Color(0xFFFF6878)
         "AMOLED Black" -> Color(0xFF8AB4FF)
+        "Sunset Orange" -> Color(0xFFFFA45B)
+        "Emerald Green" -> Color(0xFF55D6A5)
+        "Rose Pink" -> Color(0xFFFF8FC7)
         else -> BlueAccent
     }
     val themeText = if (selectedTheme == "White") Color(0xFF111827) else MainText
@@ -410,7 +422,7 @@ private fun PortraitEditorApp() {
                     )
                     Text("APPEARANCE", color = themeAccent, style = MaterialTheme.typography.labelMedium)
                     Text("Choose app theme", color = themeText, style = MaterialTheme.typography.bodyMedium)
-                    listOf("Blue", "Dark", "White", "Navy Blue", "Purple", "Red", "AMOLED Black").chunked(3).forEach { themeRow ->
+                    listOf("Blue", "Dark", "White", "Navy Blue", "Purple", "Red", "AMOLED Black", "Sunset Orange", "Emerald Green", "Rose Pink").chunked(3).forEach { themeRow ->
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             themeRow.forEach { option ->
                                 Button(
