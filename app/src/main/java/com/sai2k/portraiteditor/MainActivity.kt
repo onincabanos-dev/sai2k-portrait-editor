@@ -90,7 +90,7 @@ private fun PortraitEditorApp() {
     var replacementTargetCode by remember { mutableStateOf<String?>(null) }
     val replacementBitmaps = remember { mutableStateMapOf<String, Bitmap>() }
     val scope = rememberCoroutineScope()
-    val context = androidx.compose.ui.platform.LocalContext.current
+
 
     val saveCdfLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/octet-stream")
@@ -351,7 +351,7 @@ private fun PortraitEditorApp() {
                                 onClick = { selectedTheme = option },
                                 modifier = Modifier.weight(1f),
                                 colors = ButtonDefaults.buttonColors(containerColor = if (selectedTheme == option) themeAccent else themeRaised)
-                            ) { Text(if (selectedTheme == option) "✓ $option" else option) }
+                            ) { Text(if (selectedTheme == option) "✓ $option" else option, color = if (selectedTheme == "White" && selectedTheme != option) themeText else Color.White) }
                         }
                     }
                     Text("Current theme: $selectedTheme", color = themeMuted, style = MaterialTheme.typography.bodySmall)
