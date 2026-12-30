@@ -197,7 +197,7 @@ private fun PortraitEditorApp() {
                         if (matchingPortraits.isEmpty()) {
                             Text("No matching player codes.", color = MutedText)
                         } else {
-                            matchingPortraits.forEach { portrait ->
+                            pagePortraits.forEach { portrait ->
                                 Row(
                                     modifier = Modifier.fillMaxWidth()
                                         .background(NavyPanelRaised, RoundedCornerShape(12.dp))
@@ -210,7 +210,7 @@ private fun PortraitEditorApp() {
                                 }
                             }
                             if (currentIndex.portraits.size > matchingPortraits.size && search.isBlank()) {
-                                Text("Showing first 100 matches. More browsing controls will be added next.", color = MutedText, style = MaterialTheme.typography.bodySmall)
+                                Text("Use Previous and Next to browse 20 portraits per page.", color = MutedText, style = MaterialTheme.typography.bodySmall)
                             }
                         }
                     }
