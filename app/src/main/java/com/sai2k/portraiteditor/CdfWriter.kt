@@ -23,18 +23,25 @@ object CdfWriter {
         destination: OutputStream
     ) {
         require(replacements.isNotEmpty()) { "Import at least one replacement portrait first." }
-        val recordByCode = index.portraits.associateBy { it.playerCode }
-        val unknownCodes = replacements.keys - recordByCode.keys
+        // A CDF can contain more than one texture record for the same player code.
+        // Do not silently select only the last one: the game may still read another
+        // matching record, leaving the old portrait visible.
+        val recordsByCode = index.portraits.groupBy { it.playerCode }
+        val unknownCodes = replacements.keys - recordsByCode.keys
         require(unknownCodes.isEmpty()) {
             "No matching CDF portrait record for player code(s): ${unknownCodes.sorted().joinToString()}."
         }
 
-        val replacementsByOffset = replacements.map { (code, bitmap) ->
+        val replacementsByOffset = mutableMapOf<Int, ByteArray>()
+        for ((code, bitmap) in replacements) {
             require(bitmap.width == 256 && bitmap.height == 256) {
                 "Replacement for player $code is not 256 × 256."
             }
-            recordByCode.getValue(code).offset to PortraitTextureEncoder.encode(bitmap)
-        }.toMap()
+            val encoded = PortraitTextureEncoder.encode(bitmap)
+            for (record in recordsByCode.getValue(code)) {
+                replacementsByOffset[record.offset] = encoded
+            }
+        }
 
         var offset = 0
         var recordIndex = 0
@@ -86,7 +93,9 @@ object CdfWriter {
 
         require(offset == original.size) { "Source CDF ended between records." }
         require(recordIndex == index.recordsScanned) { "Rebuild validation failed: source record count changed." }
-        require(replacedRecords == replacements.size) { "Rebuild validation failed: not all replacements were written." }
+        require(replacedRecords == replacementsByOffset.size) {
+            "Rebuild validation failed: expected ${replacementsByOffset.size} matching texture records to be replaced, wrote $replacedRecords."
+        }
         destination.flush()
     }
 
