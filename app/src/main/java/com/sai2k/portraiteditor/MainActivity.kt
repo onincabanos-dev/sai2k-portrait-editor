@@ -364,12 +364,21 @@ private fun PortraitEditorApp() {
 
                 Column(
                     modifier = Modifier.fillMaxWidth().background(NavyPanel, RoundedCornerShape(22.dp)).padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Text("03  /  NEXT MODULES", color = BlueAccent, style = MaterialTheme.typography.labelMedium)
-                    ToolRow("PORTRAIT PREVIEW", "Decode and display selected portrait")
-                    ToolRow("IMAGE REPLACEMENT", "Resize and replace a selected portrait")
-                    ToolRow("CDF REBUILD & EXPORT", "Build a separate updated CDF copy")
+                    Text("CREDITS & OWNERSHIP", color = BlueAccent, style = MaterialTheme.typography.labelMedium)
+                    Text("SAI2K", color = MainText, style = MaterialTheme.typography.titleLarge)
+                    Text("SAI2K PORTRAIT EDITOR", color = BlueAccent, style = MaterialTheme.typography.labelMedium)
+                    Text(
+                        "Created and maintained by SAI2K. Please do not steal, rebrand, or claim this application as your own work. If you share or redistribute it, keep the original SAI2K credits and give proper credit to the creator.",
+                        color = MutedText,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    Text(
+                        "NBA 2K20 Mobile is a third-party game. This fan-made tool is not affiliated with or endorsed by 2K.",
+                        color = MutedText,
+                        style = MaterialTheme.typography.bodySmall
+                    )
                 }
 
                 Surface(
@@ -394,17 +403,3 @@ private fun PortraitEditorApp() {
     }
 }
 
-@Composable
-private fun ToolRow(title: String, subtitle: String) {
-    Row(
-        modifier = Modifier.fillMaxWidth().background(NavyPanelRaised, RoundedCornerShape(14.dp)).padding(13.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text(title, color = MainText, style = MaterialTheme.typography.labelLarge)
-            Text(subtitle, color = MutedText, style = MaterialTheme.typography.bodySmall)
-        }
-        Text("›", color = BlueAccent, style = MaterialTheme.typography.headlineSmall)
-    }
-}
