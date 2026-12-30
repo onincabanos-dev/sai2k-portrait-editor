@@ -394,9 +394,6 @@ private fun PortraitEditorApp() {
                                     exporting = true
                                     status = "Rebuilding CDF and validating replacement records…"
                                     try {
-                                        val rebuilt = withContext(Dispatchers.IO) {
-                                            CdfWriter.rebuild(source, sourceIndex, replacementBitmaps.toMap())
-                                        }
                                         withContext(Dispatchers.IO) {
                                             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                                                 val resolver = context.contentResolver
@@ -423,8 +420,9 @@ private fun PortraitEditorApp() {
                                                 val fileUri = resolver.insert(collection, values)
                                                     ?: error("Android could not create Sai2kPortraitExport.")
                                                 try {
-                                                    resolver.openOutputStream(fileUri, "w")?.use { it.write(rebuilt) }
-                                                        ?: error("Android could not write the output file.")
+                                                    resolver.openOutputStream(fileUri, "w")?.use { output ->
+                                                        CdfWriter.writeTo(source, sourceIndex, replacementBitmaps.toMap(), output)
+                                                    } ?: error("Android could not write the output file.")
                                                     values.clear()
                                                     values.put(MediaStore.MediaColumns.IS_PENDING, 0)
                                                     resolver.update(fileUri, values, null, null)
@@ -438,7 +436,9 @@ private fun PortraitEditorApp() {
                                                 if (!folder.exists() && !folder.mkdirs()) {
                                                     error("Could not create /storage/emulated/0/Sai2kPortraitExport/.")
                                                 }
-                                                File(folder, "PORTRAIT.CDF_edited").outputStream().use { it.write(rebuilt) }
+                                                File(folder, "PORTRAIT.CDF_edited").outputStream().use { output ->
+                                                    CdfWriter.writeTo(source, sourceIndex, replacementBitmaps.toMap(), output)
+                                                }
                                             }
                                         }
                                         status = "EXPORT SUCCESS · PORTRAIT.CDF_edited saved. Original CDF remains untouched."
