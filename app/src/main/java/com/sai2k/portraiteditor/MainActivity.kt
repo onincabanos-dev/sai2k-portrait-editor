@@ -364,6 +364,35 @@ private fun PortraitEditorApp() {
 
                 Column(
                     modifier = Modifier.fillMaxWidth().background(NavyPanel, RoundedCornerShape(22.dp)).padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text("03  /  EXPORT", color = BlueAccent, style = MaterialTheme.typography.labelMedium)
+                    Text("Export edited CDF", color = MainText, style = MaterialTheme.typography.titleLarge)
+                    Text("Destination folder", color = MutedText, style = MaterialTheme.typography.labelSmall)
+                    Text("/storage/emulated/0/Sai2kPortraitExport/", color = MainText, style = MaterialTheme.typography.bodySmall)
+                    Text("Output filename", color = MutedText, style = MaterialTheme.typography.labelSmall)
+                    Text("PORTRAIT.CDF_edited", color = MainText, style = MaterialTheme.typography.bodyMedium)
+                    Button(
+                        onClick = { },
+                        enabled = false,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(13.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            disabledContainerColor = NavyPanelRaised,
+                            disabledContentColor = MutedText
+                        )
+                    ) {
+                        Text("EXPORT EDITED CDF · COMING SOON")
+                    }
+                    Text(
+                        "Export stays locked until CDF rebuilding and game-format validation pass. Your original PORTRAIT.CDF is never overwritten.",
+                        color = MutedText,
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
+
+                Column(
+                    modifier = Modifier.fillMaxWidth().background(NavyPanel, RoundedCornerShape(22.dp)).padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Text("CREDITS & OWNERSHIP", color = BlueAccent, style = MaterialTheme.typography.labelMedium)
@@ -393,7 +422,7 @@ private fun PortraitEditorApp() {
                 }
 
                 Text(
-                    "Replacement images can be previewed in memory. CDF rebuild and export are not enabled yet.",
+                    "Replacement previews are currently kept in memory. Export becomes available after the CDF rebuild is verified.",
                     color = MutedText,
                     style = MaterialTheme.typography.labelSmall
                 )
