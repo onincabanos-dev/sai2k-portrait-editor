@@ -46,8 +46,9 @@ object PortraitTextureDecoder {
             val blockX = block % blocks
             val blockY = block / blocks
             for (i in 0 until 16) {
-                val x = blockX * 4 + (i and 3)
-                val y = blockY * 4 + (i ushr 2)
+                // Match the original portrait-engine.js block-to-pixel layout.
+                val x = blockX * 4 + (i ushr 2)
+                val y = blockY * 4 + (i and 3)
                 val dst = (y * 256 + x) * 4
                 pixels[dst] = colors[i][0].toByte()
                 pixels[dst + 1] = colors[i][1].toByte()
