@@ -1,29 +1,28 @@
 package com.sai2k.portraiteditor
 
 import android.graphics.Bitmap
-import java.io.ByteArrayOutputStream
+import java.io.ByteArrayInputStream
+import java.io.OutputStream
 import java.util.zip.Deflater
 import java.util.zip.DeflaterOutputStream
 import java.util.zip.InflaterInputStream
-import java.io.ByteArrayInputStream
 
 /**
- * Rebuilds a CDF by replacing only the 65,536-byte portrait block payload
- * inside selected 87,408-byte texture records. All other raw record bytes
- * and all non-target records are preserved.
+ * Streams a rebuilt CDF directly to the destination. It never creates a
+ * second full-size CDF ByteArray, reducing peak memory use on Android phones.
  */
 object CdfWriter {
     private const val HEADER_SIZE = 16
     private const val PORTRAIT_RAW_SIZE = 87408
     private const val PAYLOAD_SIZE = 65536
 
-    fun rebuild(
+    fun writeTo(
         original: ByteArray,
         index: CdfIndex,
-        replacements: Map<String, Bitmap>
-    ): ByteArray {
+        replacements: Map<String, Bitmap>,
+        destination: OutputStream
+    ) {
         require(replacements.isNotEmpty()) { "Import at least one replacement portrait first." }
-
         val recordByCode = index.portraits.associateBy { it.playerCode }
         val unknownCodes = replacements.keys - recordByCode.keys
         require(unknownCodes.isEmpty()) {
@@ -34,14 +33,12 @@ object CdfWriter {
             require(bitmap.width == 256 && bitmap.height == 256) {
                 "Replacement for player $code is not 256 × 256."
             }
-            val record = recordByCode.getValue(code)
-            record.offset to PortraitTextureEncoder.encode(bitmap)
+            recordByCode.getValue(code).offset to PortraitTextureEncoder.encode(bitmap)
         }.toMap()
 
-        val output = ByteArrayOutputStream(original.size + replacements.size * 1024)
         var offset = 0
         var recordIndex = 0
-
+        var replacedRecords = 0
         while (offset < original.size) {
             require(offset + HEADER_SIZE <= original.size) { "Incomplete record header at byte $offset." }
             val recordSize = readU32(original, offset + 8)
@@ -54,54 +51,34 @@ object CdfWriter {
             val replacementPayload = replacementsByOffset[offset]
 
             if (replacementPayload == null) {
-                output.write(original, offset, end - offset)
+                destination.write(original, offset, end - offset)
             } else {
-                val raw = inflate(original.copyOfRange(offset + HEADER_SIZE, end))
+                val compressedStart = offset + HEADER_SIZE
+                val compressed = original.copyOfRange(compressedStart, end)
+                val raw = InflaterInputStream(ByteArrayInputStream(compressed)).use { it.readBytes() }
                 require(raw.size == PORTRAIT_RAW_SIZE) {
                     "Target record $recordIndex expanded to ${raw.size} bytes, expected $PORTRAIT_RAW_SIZE."
                 }
                 System.arraycopy(replacementPayload, 0, raw, 0, PAYLOAD_SIZE)
-                val compressed = deflate(raw)
-                val newRecordSize = HEADER_SIZE + compressed.size
+                val compressedOutput = java.io.ByteArrayOutputStream()
+                DeflaterOutputStream(compressedOutput, Deflater(Deflater.DEFAULT_COMPRESSION, false)).use {
+                    it.write(raw)
+                }
+                val newCompressed = compressedOutput.toByteArray()
                 val header = original.copyOfRange(offset, offset + HEADER_SIZE)
-                writeU32(header, 8, newRecordSize.toLong())
-                output.write(header)
-                output.write(compressed)
+                writeU32(header, 8, (HEADER_SIZE + newCompressed.size).toLong())
+                destination.write(header)
+                destination.write(newCompressed)
+                replacedRecords++
             }
-
             offset = end
             recordIndex++
         }
 
         require(offset == original.size) { "Source CDF ended between records." }
-        val rebuilt = output.toByteArray()
-        val verified = CdfReader.scan(rebuilt)
-        require(verified.recordsScanned == index.recordsScanned) {
-            "Rebuild validation failed: record count changed."
-        }
-        require(verified.textureRecords == index.textureRecords) {
-            "Rebuild validation failed: texture record count changed."
-        }
-
-        // Verify every replacement by decoding the rebuilt record again.
-        replacements.keys.forEach { code ->
-            val record = verified.portraits.firstOrNull { it.playerCode == code }
-                ?: error("Rebuild validation failed: player $code is missing.")
-            val decoded = PortraitTextureDecoder.decode(rebuilt, record)
-            require(decoded.width == 256 && decoded.height == 256) {
-                "Rebuild validation failed for player $code."
-            }
-        }
-        return rebuilt
-    }
-
-    private fun inflate(compressed: ByteArray): ByteArray =
-        InflaterInputStream(ByteArrayInputStream(compressed)).use { it.readBytes() }
-
-    private fun deflate(raw: ByteArray): ByteArray {
-        val output = ByteArrayOutputStream()
-        DeflaterOutputStream(output, Deflater(Deflater.DEFAULT_COMPRESSION, false)).use { it.write(raw) }
-        return output.toByteArray()
+        require(recordIndex == index.recordsScanned) { "Rebuild validation failed: source record count changed." }
+        require(replacedRecords == replacements.size) { "Rebuild validation failed: not all replacements were written." }
+        destination.flush()
     }
 
     private fun readU32(bytes: ByteArray, offset: Int): Long =
