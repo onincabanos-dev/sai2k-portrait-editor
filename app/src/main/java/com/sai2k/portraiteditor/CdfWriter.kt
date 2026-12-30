@@ -14,7 +14,7 @@ import java.util.zip.InflaterInputStream
 object CdfWriter {
     private const val HEADER_SIZE = 16
     private const val PORTRAIT_RAW_SIZE = 87408
-    private const val PAYLOAD_SIZE = 65536
+    private const val PAYLOAD_SIZE = 87408
 
     fun writeTo(
         original: ByteArray,
@@ -66,6 +66,7 @@ object CdfWriter {
                 require(raw.size == PORTRAIT_RAW_SIZE) {
                     "Target record $recordIndex expanded to ${raw.size} bytes, expected $PORTRAIT_RAW_SIZE."
                 }
+                require(replacementPayload.size == PORTRAIT_RAW_SIZE) { "Replacement texture must include the complete mipmap chain." }
                 System.arraycopy(replacementPayload, 0, raw, 0, PAYLOAD_SIZE)
                 val compressedOutput = java.io.ByteArrayOutputStream()
                 DeflaterOutputStream(compressedOutput, Deflater(Deflater.BEST_COMPRESSION, false)).use {
