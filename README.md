@@ -1,15 +1,30 @@
-# sai2k-portrait-editor
-SAI2K Portrait Editor — An NBA 2K20 Mobile portrait editing tool. Open and edit "portrait.cdf", browse player portraits, import and replace PNG/JPG images, and export edited portraits with an easy-to-use interface.
+# SAI2K PORTRAIT EDITOR
 
+Native Android application for NBA 2K20 Mobile portrait CDF inspection and editing.
 
-## Cloud AI gateway · Stage 01
+## Android APK
 
-This repository is also prepared for deployment on Vercel so the browser app can call a server-side gateway without exposing an API key.
+- Native UI: Kotlin + Jetpack Compose
+- Minimum Android version: Android 6.0 (API 23)
+- Build workflow: GitHub Actions
+- Debug APK artifact: `SAI2K-Portrait-Editor-debug`
 
-- Serverless health check: `/api/health`
-- Provider credential: set `OPENAI_API_KEY` in the hosting provider's server-side environment variables only.
-- The GitHub Pages site remains static; the cloud gateway must be deployed separately and its HTTPS base URL entered in the Cloud AI panel.
-- The connection check does not upload portrait images or call the image-editing API.
-- Do not commit API keys or paste them into the browser UI, GitHub source files, or chat.
+Open **Actions → Build SAI2K Portrait Editor APK** and download the artifact from a successful run.
 
-Stage 01 only checks gateway availability and whether a server-side provider key is configured. Image editing will be added only after the gateway connection is verified.
+## Planned V1 tools
+
+- Open and inspect `PORTRAIT.CDF`
+- Portrait database
+- Search by player code
+- Browse decoded portraits
+- Replace a portrait using PNG/JPG
+- Resize replacement images to the original portrait dimensions
+- Rebuild and export CDF
+
+## Current development status
+
+The repository now contains the native Android project foundation and an APK build workflow. The first APK is a UI/build foundation only: CDF parsing, portrait replacement, verified record mapping, and CDF rebuilding still need to be integrated and tested.
+
+The existing `cdf-reader.js` and `portrait-engine.js` files are retained as reference implementations for the CDF research. They are not yet connected to the Android app.
+
+Original CDF files must remain unchanged; edits should be made to a separate working copy.
