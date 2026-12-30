@@ -375,7 +375,7 @@ private fun PortraitEditorApp() {
                     Text("03  /  EXPORT", color = BlueAccent, style = MaterialTheme.typography.labelMedium)
                     Text("Export edited CDF", color = MainText, style = MaterialTheme.typography.titleLarge)
                     Text("Destination folder", color = MutedText, style = MaterialTheme.typography.labelSmall)
-                    Text("/storage/emulated/0/Sai2kPortraitExport/", color = MainText, style = MaterialTheme.typography.bodySmall)
+                    Text("/storage/emulated/0/Download/Sai2kPortraitExport/", color = MainText, style = MaterialTheme.typography.bodySmall)
                     Text("Output filename", color = MutedText, style = MaterialTheme.typography.labelSmall)
                     Text("PORTRAIT.CDF_edited", color = MainText, style = MaterialTheme.typography.bodyMedium)
                     Text(
@@ -402,7 +402,7 @@ private fun PortraitEditorApp() {
                                                     collection,
                                                     arrayOf(MediaStore.MediaColumns._ID),
                                                     "${MediaStore.MediaColumns.DISPLAY_NAME}=? AND ${MediaStore.MediaColumns.RELATIVE_PATH}=?",
-                                                    arrayOf("PORTRAIT.CDF_edited", "Sai2kPortraitExport/"),
+                                                    arrayOf("PORTRAIT.CDF_edited", "Download/Sai2kPortraitExport/"),
                                                     null
                                                 )?.use { cursor ->
                                                     val idColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
@@ -414,7 +414,7 @@ private fun PortraitEditorApp() {
                                                 val values = ContentValues().apply {
                                                     put(MediaStore.MediaColumns.DISPLAY_NAME, "PORTRAIT.CDF_edited")
                                                     put(MediaStore.MediaColumns.MIME_TYPE, "application/octet-stream")
-                                                    put(MediaStore.MediaColumns.RELATIVE_PATH, "Sai2kPortraitExport/")
+                                                    put(MediaStore.MediaColumns.RELATIVE_PATH, "Download/Sai2kPortraitExport/")
                                                     put(MediaStore.MediaColumns.IS_PENDING, 1)
                                                 }
                                                 val fileUri = resolver.insert(collection, values)
@@ -432,9 +432,9 @@ private fun PortraitEditorApp() {
                                                 }
                                             } else {
                                                 @Suppress("DEPRECATION")
-                                                val folder = File(Environment.getExternalStorageDirectory(), "Sai2kPortraitExport")
+                                                val folder = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "Sai2kPortraitExport")
                                                 if (!folder.exists() && !folder.mkdirs()) {
-                                                    error("Could not create /storage/emulated/0/Sai2kPortraitExport/.")
+                                                    error("Could not create /storage/emulated/0/Download/Sai2kPortraitExport/.")
                                                 }
                                                 File(folder, "PORTRAIT.CDF_edited").outputStream().use { output ->
                                                     CdfWriter.writeTo(source, sourceIndex, replacementBitmaps.toMap(), output)
@@ -495,7 +495,7 @@ private fun PortraitEditorApp() {
                 }
 
                 Text(
-                    "Replacement previews are kept in memory until export. The app automatically creates and uses Sai2kPortraitExport.",
+                    "Replacement previews are kept in memory until export. The app automatically creates and uses Download/Sai2kPortraitExport.",
                     color = MutedText,
                     style = MaterialTheme.typography.labelSmall
                 )
