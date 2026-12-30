@@ -41,6 +41,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 
 private val AppBackground = Color(0xFF070B13)
 private val NavyPanel = Color(0xFF101A2A)
@@ -70,6 +71,8 @@ private fun PortraitEditorApp() {
     var decodingPage by remember { mutableStateOf(false) }
     var selectedPortrait by remember { mutableStateOf<DecodedPortrait?>(null) }
     var scanning by remember { mutableStateOf(false) }
+    var replacementTargetCode by remember { mutableStateOf<String?>(null) }
+    val replacementBitmaps = remember { mutableStateMapOf<String, Bitmap>() }
     val scope = rememberCoroutineScope()
     val context = androidx.compose.ui.platform.LocalContext.current
 
@@ -99,6 +102,30 @@ private fun PortraitEditorApp() {
                     status = "Scan stopped safely: ${error.message ?: "Unknown error"}. Original CDF was not modified."
                 } finally {
                     scanning = false
+                }
+            }
+        }
+    }
+
+    val imagePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        val targetCode = replacementTargetCode
+        if (uri != null && targetCode != null) {
+            scope.launch {
+                status = "Importing replacement image for player $targetCode…"
+                try {
+                    val resized = withContext(Dispatchers.IO) {
+                        val sourceBitmap = context.contentResolver.openInputStream(uri)?.use { stream ->
+                            BitmapFactory.decodeStream(stream)
+                        } ?: error("Could not decode the selected PNG/JPG image.")
+                        require(sourceBitmap.width > 0 && sourceBitmap.height > 0) { "Image dimensions are invalid." }
+                        Bitmap.createScaledBitmap(sourceBitmap, 256, 256, true)
+                    }
+                    replacementBitmaps[targetCode] = resized
+                    status = "Replacement preview ready for player $targetCode (256 × 256). Original CDF is unchanged; this is not exported yet."
+                } catch (error: Exception) {
+                    status = "Image import failed: ${error.message ?: "Unknown error"}"
                 }
             }
         }
@@ -159,6 +186,25 @@ private fun PortraitEditorApp() {
                         )
                         Text("PLAYER CODE  ${selected.record.playerCode}", color = MainText, style = MaterialTheme.typography.titleMedium)
                         Text("RECORD  ${selected.record.recordIndex}", color = MutedText, style = MaterialTheme.typography.bodySmall)
+                        val replacement = replacementBitmaps[selected.record.playerCode]
+                        if (replacement != null) {
+                            Text("REPLACEMENT PREVIEW · 256 × 256", color = BlueAccent, style = MaterialTheme.typography.labelMedium)
+                            Image(
+                                bitmap = replacement.asImageBitmap(),
+                                contentDescription = "Replacement preview for ${selected.record.playerCode}",
+                                modifier = Modifier.fillMaxWidth().height(220.dp),
+                                contentScale = ContentScale.Fit
+                            )
+                            Text("Replacement image is staged in memory only.", color = MutedText, style = MaterialTheme.typography.bodySmall)
+                        }
+                        Button(
+                            onClick = {
+                                replacementTargetCode = selected.record.playerCode
+                                imagePicker.launch(arrayOf("image/png", "image/jpeg"))
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = BlueAccent)
+                        ) { Text(if (replacement != null) "CHANGE REPLACEMENT IMAGE" else "IMPORT PNG / JPG") }
                         Button(
                             onClick = { selectedPortrait = null },
                             modifier = Modifier.fillMaxWidth(),
@@ -342,7 +388,7 @@ private fun PortraitEditorApp() {
                 }
 
                 Text(
-                    "Read-only CDF scan in this build. No portrait images are changed or exported yet.",
+                    "Replacement images can be previewed in memory. CDF rebuild and export are not enabled yet.",
                     color = MutedText,
                     style = MaterialTheme.typography.labelSmall
                 )
