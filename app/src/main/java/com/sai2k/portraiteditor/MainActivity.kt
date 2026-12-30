@@ -7,6 +7,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
@@ -22,6 +23,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.window.Dialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
@@ -66,6 +68,7 @@ private fun PortraitEditorApp() {
     var cdfBytes by remember { mutableStateOf<ByteArray?>(null) }
     var decodedPage by remember { mutableStateOf<List<DecodedPortrait>>(emptyList()) }
     var decodingPage by remember { mutableStateOf(false) }
+    var selectedPortrait by remember { mutableStateOf<DecodedPortrait?>(null) }
     var scanning by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -131,6 +134,39 @@ private fun PortraitEditorApp() {
             decodedPage = decoded
             decodingPage = false
             status = "Page ${safePage + 1} preview decode complete. Original CDF remains unchanged."
+        }
+    }
+
+    selectedPortrait?.let { selected ->
+        selected.bitmap?.let { bitmap ->
+            Dialog(onDismissRequest = { selectedPortrait = null }) {
+                Surface(
+                    color = NavyPanel,
+                    shape = RoundedCornerShape(22.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Text("PORTRAIT PREVIEW", color = BlueAccent, style = MaterialTheme.typography.labelMedium)
+                        Image(
+                            bitmap = bitmap.asImageBitmap(),
+                            contentDescription = "Full portrait preview ${selected.record.playerCode}",
+                            modifier = Modifier.fillMaxWidth().height(300.dp),
+                            contentScale = ContentScale.Fit
+                        )
+                        Text("PLAYER CODE  ${selected.record.playerCode}", color = MainText, style = MaterialTheme.typography.titleMedium)
+                        Text("RECORD  ${selected.record.recordIndex}", color = MutedText, style = MaterialTheme.typography.bodySmall)
+                        Button(
+                            onClick = { selectedPortrait = null },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = BlueAccent)
+                        ) { Text("CLOSE PREVIEW") }
+                    }
+                }
+            }
         }
     }
 
@@ -242,6 +278,7 @@ private fun PortraitEditorApp() {
                                         Column(
                                             modifier = Modifier.weight(1f)
                                                 .background(NavyPanelRaised, RoundedCornerShape(12.dp))
+                                                .clickable(enabled = item.bitmap != null) { selectedPortrait = item }
                                                 .padding(6.dp),
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                             verticalArrangement = Arrangement.spacedBy(5.dp)
