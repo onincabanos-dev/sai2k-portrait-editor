@@ -178,24 +178,19 @@ private fun PortraitEditorApp() {
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
                         Text("PORTRAIT PREVIEW", color = BlueAccent, style = MaterialTheme.typography.labelMedium)
+                        val replacement = replacementBitmaps[selected.record.playerCode]
+                        val displayedBitmap = replacement ?: bitmap
                         Image(
-                            bitmap = bitmap.asImageBitmap(),
-                            contentDescription = "Full portrait preview ${selected.record.playerCode}",
+                            bitmap = displayedBitmap.asImageBitmap(),
+                            contentDescription = if (replacement != null) "Updated portrait ${selected.record.playerCode}" else "Full portrait preview ${selected.record.playerCode}",
                             modifier = Modifier.fillMaxWidth().height(300.dp),
                             contentScale = ContentScale.Fit
                         )
                         Text("PLAYER CODE  ${selected.record.playerCode}", color = MainText, style = MaterialTheme.typography.titleMedium)
                         Text("RECORD  ${selected.record.recordIndex}", color = MutedText, style = MaterialTheme.typography.bodySmall)
-                        val replacement = replacementBitmaps[selected.record.playerCode]
                         if (replacement != null) {
-                            Text("REPLACEMENT PREVIEW · 256 × 256", color = BlueAccent, style = MaterialTheme.typography.labelMedium)
-                            Image(
-                                bitmap = replacement.asImageBitmap(),
-                                contentDescription = "Replacement preview for ${selected.record.playerCode}",
-                                modifier = Modifier.fillMaxWidth().height(220.dp),
-                                contentScale = ContentScale.Fit
-                            )
-                            Text("Replacement image is staged in memory only.", color = MutedText, style = MaterialTheme.typography.bodySmall)
+                            Text("PORTRAIT UPDATED · REPLACEMENT ACTIVE", color = BlueAccent, style = MaterialTheme.typography.labelMedium)
+                            Text("The gallery now displays your replacement image. It is staged in memory only.", color = MutedText, style = MaterialTheme.typography.bodySmall)
                         }
                         Button(
                             onClick = {
@@ -321,18 +316,19 @@ private fun PortraitEditorApp() {
                             decodedPage.chunked(4).forEach { rowItems ->
                                 Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     rowItems.forEach { item ->
+                                        val displayBitmap = replacementBitmaps[item.record.playerCode] ?: item.bitmap
                                         Column(
                                             modifier = Modifier.weight(1f)
                                                 .background(NavyPanelRaised, RoundedCornerShape(12.dp))
-                                                .clickable(enabled = item.bitmap != null) { selectedPortrait = item }
+                                                .clickable(enabled = displayBitmap != null) { selectedPortrait = item }
                                                 .padding(6.dp),
                                             horizontalAlignment = Alignment.CenterHorizontally,
                                             verticalArrangement = Arrangement.spacedBy(5.dp)
                                         ) {
-                                            if (item.bitmap != null) {
+                                            if (displayBitmap != null) {
                                                 Image(
-                                                    bitmap = item.bitmap.asImageBitmap(),
-                                                    contentDescription = "Portrait ${item.record.playerCode}",
+                                                    bitmap = displayBitmap.asImageBitmap(),
+                                                    contentDescription = if (replacementBitmaps.containsKey(item.record.playerCode)) "Updated portrait ${item.record.playerCode}" else "Portrait ${item.record.playerCode}",
                                                     modifier = Modifier.fillMaxWidth().height(76.dp),
                                                     contentScale = ContentScale.Fit
                                                 )
@@ -346,7 +342,7 @@ private fun PortraitEditorApp() {
                                                 }
                                             }
                                             Text(item.record.playerCode, color = MainText, style = MaterialTheme.typography.labelMedium)
-                                            Text("REC ${item.record.recordIndex}", color = MutedText, style = MaterialTheme.typography.labelSmall)
+                                            Text(if (replacementBitmaps.containsKey(item.record.playerCode)) "REPLACED" else "REC ${item.record.recordIndex}", color = if (replacementBitmaps.containsKey(item.record.playerCode)) BlueAccent else MutedText, style = MaterialTheme.typography.labelSmall)
                                         }
                                     }
                                     repeat(4 - rowItems.size) { Spacer(Modifier.weight(1f)) }
