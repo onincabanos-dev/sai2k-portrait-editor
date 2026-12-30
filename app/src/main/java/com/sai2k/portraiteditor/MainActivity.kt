@@ -194,6 +194,7 @@ private fun PortraitEditorApp() {
                                 cursorColor = BlueAccent
                             )
                         )
+                        Text("Page ${safePage + 1} of $pageCount · ${pagePortraits.size} portraits", color = BlueAccent, style = MaterialTheme.typography.labelMedium)
                         if (matchingPortraits.isEmpty()) {
                             Text("No matching player codes.", color = MutedText)
                         } else {
@@ -211,6 +212,10 @@ private fun PortraitEditorApp() {
                             }
                             if (currentIndex.portraits.size > matchingPortraits.size && search.isBlank()) {
                                 Text("Use Previous and Next to browse 20 portraits per page.", color = MutedText, style = MaterialTheme.typography.bodySmall)
+                            }
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Button(onClick = { currentPage = (safePage - 1).coerceAtLeast(0) }, enabled = safePage > 0, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = NavyPanelRaised)) { Text("PREVIOUS") }
+                                Button(onClick = { currentPage = (safePage + 1).coerceAtMost(pageCount - 1) }, enabled = safePage < pageCount - 1, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = BlueAccent)) { Text("NEXT") }
                             }
                         }
                     }
