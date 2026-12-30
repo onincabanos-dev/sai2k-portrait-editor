@@ -80,10 +80,42 @@ private fun PortraitEditorApp() {
     var showSettings by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
     var selectedTheme by remember { mutableStateOf(context.getSharedPreferences("sai2k_settings", android.content.Context.MODE_PRIVATE).getString("appearance_theme", "Dark") ?: "Dark") }
-    val themeBackground = if (selectedTheme == "White") Color(0xFFF4F6FA) else if (selectedTheme == "Blue") Color(0xFF071426) else AppBackground
-    val themePanel = if (selectedTheme == "White") Color.White else if (selectedTheme == "Blue") Color(0xFF0D2340) else NavyPanel
-    val themeRaised = if (selectedTheme == "White") Color(0xFFE8EDF5) else if (selectedTheme == "Blue") Color(0xFF14345B) else NavyPanelRaised
-    val themeAccent = if (selectedTheme == "White") Color(0xFF2563EB) else if (selectedTheme == "Blue") Color(0xFF55A2FF) else BlueAccent
+    val themeBackground = when (selectedTheme) {
+        "White" -> Color(0xFFF4F6FA)
+        "Blue" -> Color(0xFF071426)
+        "Navy Blue" -> Color(0xFF07111F)
+        "Purple" -> Color(0xFF160F24)
+        "Red" -> Color(0xFF1D0B10)
+        "AMOLED Black" -> Color.Black
+        else -> AppBackground
+    }
+    val themePanel = when (selectedTheme) {
+        "White" -> Color.White
+        "Blue" -> Color(0xFF0D2340)
+        "Navy Blue" -> Color(0xFF101F33)
+        "Purple" -> Color(0xFF251735)
+        "Red" -> Color(0xFF30151B)
+        "AMOLED Black" -> Color(0xFF080808)
+        else -> NavyPanel
+    }
+    val themeRaised = when (selectedTheme) {
+        "White" -> Color(0xFFE8EDF5)
+        "Blue" -> Color(0xFF14345B)
+        "Navy Blue" -> Color(0xFF19304B)
+        "Purple" -> Color(0xFF38234D)
+        "Red" -> Color(0xFF482029)
+        "AMOLED Black" -> Color(0xFF141414)
+        else -> NavyPanelRaised
+    }
+    val themeAccent = when (selectedTheme) {
+        "White" -> Color(0xFF2563EB)
+        "Blue" -> Color(0xFF55A2FF)
+        "Navy Blue" -> Color(0xFF6EA8FF)
+        "Purple" -> Color(0xFFB58AFF)
+        "Red" -> Color(0xFFFF6878)
+        "AMOLED Black" -> Color(0xFF8AB4FF)
+        else -> BlueAccent
+    }
     val themeText = if (selectedTheme == "White") Color(0xFF111827) else MainText
     val themeMuted = if (selectedTheme == "White") Color(0xFF64748B) else MutedText
     LaunchedEffect(selectedTheme) { context.getSharedPreferences("sai2k_settings", android.content.Context.MODE_PRIVATE).edit().putString("appearance_theme", selectedTheme).apply() }
@@ -378,13 +410,22 @@ private fun PortraitEditorApp() {
                     )
                     Text("APPEARANCE", color = themeAccent, style = MaterialTheme.typography.labelMedium)
                     Text("Choose app theme", color = themeText, style = MaterialTheme.typography.bodyMedium)
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("Blue", "Dark", "White").forEach { option ->
-                            Button(
-                                onClick = { selectedTheme = option },
-                                modifier = Modifier.weight(1f),
-                                colors = ButtonDefaults.buttonColors(containerColor = if (selectedTheme == option) themeAccent else themeRaised)
-                            ) { Text(if (selectedTheme == option) "✓ $option" else option, color = if (selectedTheme == "White" && selectedTheme != option) themeText else Color.White) }
+                    listOf("Blue", "Dark", "White", "Navy Blue", "Purple", "Red", "AMOLED Black").chunked(3).forEach { themeRow ->
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            themeRow.forEach { option ->
+                                Button(
+                                    onClick = { selectedTheme = option },
+                                    modifier = Modifier.weight(1f),
+                                    colors = ButtonDefaults.buttonColors(containerColor = if (selectedTheme == option) themeAccent else themeRaised)
+                                ) {
+                                    Text(
+                                        if (selectedTheme == option) "✓ $option" else option,
+                                        color = Color.White,
+                                        style = MaterialTheme.typography.labelSmall
+                                    )
+                                }
+                            }
+                            repeat(3 - themeRow.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
                     Text("Current theme: $selectedTheme", color = themeMuted, style = MaterialTheme.typography.bodySmall)
