@@ -277,13 +277,46 @@ private fun PortraitEditorApp() {
                     ) {
                         Text("PORTRAIT PREVIEW", color = themeAccent, style = MaterialTheme.typography.labelMedium)
                         val replacement = replacementBitmaps[selected.record.playerCode]
-                        val displayedBitmap = replacement ?: bitmap
-                        Image(
-                            bitmap = displayedBitmap.asImageBitmap(),
-                            contentDescription = if (replacement != null) "Updated portrait ${selected.record.playerCode}" else "Full portrait preview ${selected.record.playerCode}",
-                            modifier = Modifier.fillMaxWidth().height(300.dp),
-                            contentScale = ContentScale.Fit
-                        )
+                        if (replacement != null) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text("BEFORE", color = themeMuted, style = MaterialTheme.typography.labelMedium)
+                                    Image(
+                                        bitmap = bitmap.asImageBitmap(),
+                                        contentDescription = "Original portrait ${selected.record.playerCode}",
+                                        modifier = Modifier.fillMaxWidth().height(170.dp),
+                                        contentScale = ContentScale.Fit
+                                    )
+                                }
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text("AFTER", color = themeAccent, style = MaterialTheme.typography.labelMedium)
+                                    Image(
+                                        bitmap = replacement.asImageBitmap(),
+                                        contentDescription = "Replacement portrait ${selected.record.playerCode}",
+                                        modifier = Modifier.fillMaxWidth().height(170.dp),
+                                        contentScale = ContentScale.Fit
+                                    )
+                                }
+                            }
+                        } else {
+                            Image(
+                                bitmap = bitmap.asImageBitmap(),
+                                contentDescription = "Full portrait preview ${selected.record.playerCode}",
+                                modifier = Modifier.fillMaxWidth().height(300.dp),
+                                contentScale = ContentScale.Fit
+                            )
+                        }
                         Text("PLAYER CODE  ${selected.record.playerCode}", color = themeText, style = MaterialTheme.typography.titleMedium)
                         Text("RECORD  ${selected.record.recordIndex}", color = themeMuted, style = MaterialTheme.typography.bodySmall)
                         if (replacement != null) {
