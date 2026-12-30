@@ -21,6 +21,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
@@ -29,6 +31,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val AppBackground = Color(0xFF070B13)
 private val NavyPanel = Color(0xFF101A2A)
@@ -48,13 +53,45 @@ class MainActivity : ComponentActivity() {
 private fun PortraitEditorApp() {
     var cdfName by remember { mutableStateOf("No PORTRAIT.CDF selected") }
     var status by remember { mutableStateOf("Select your game PORTRAIT.CDF to begin.") }
+    var search by remember { mutableStateOf("") }
+    var index by remember { mutableStateOf<CdfIndex?>(null) }
+    var scanning by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    val context = androidx.compose.ui.platform.LocalContext.current
+
     val picker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
         if (uri != null) {
-            cdfName = uri.lastPathSegment ?: "PORTRAIT.CDF selected"
-            status = "File selected. CDF reader integration is the next development step."
+            scope.launch {
+                scanning = true
+                index = null
+                search = ""
+                cdfName = uri.lastPathSegment ?: "PORTRAIT.CDF selected"
+                status = "Reading and validating CDF records. Please wait…"
+                try {
+                    val result = withContext(Dispatchers.IO) {
+                        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+                            ?: error("Android could not open the selected file.")
+                        CdfReader.scan(bytes)
+                    }
+                    index = result
+                    status = "Read-only scan complete. Original CDF was not modified."
+                } catch (error: Exception) {
+                    status = "Scan stopped safely: ${error.message ?: "Unknown error"}. Original CDF was not modified."
+                } finally {
+                    scanning = false
+                }
+            }
         }
+    }
+
+    val currentIndex = index
+    val matchingPortraits = remember(currentIndex, search) {
+        currentIndex?.portraits
+            ?.filter { search.isBlank() || it.playerCode.contains(search.trim()) }
+            ?.take(100)
+            .orEmpty()
     }
 
     MaterialTheme(
@@ -74,30 +111,18 @@ private fun PortraitEditorApp() {
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
                 Spacer(Modifier.height(4.dp))
-
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(
-                            "SAI2K",
-                            color = BlueAccent,
-                            style = MaterialTheme.typography.labelLarge
-                        )
-                        Text(
-                            "PORTRAIT EDITOR",
-                            color = MainText,
-                            style = MaterialTheme.typography.headlineSmall
-                        )
+                        Text("SAI2K", color = BlueAccent, style = MaterialTheme.typography.labelLarge)
+                        Text("PORTRAIT EDITOR", color = MainText, style = MaterialTheme.typography.headlineSmall)
                     }
-                    Surface(
-                        color = NavyPanelRaised,
-                        shape = RoundedCornerShape(50)
-                    ) {
+                    Surface(color = NavyPanelRaised, shape = RoundedCornerShape(50)) {
                         Text(
-                            "BETA 1.0",
+                            "BETA 1.1",
                             color = Color(0xFFB8D4FF),
                             style = MaterialTheme.typography.labelSmall,
                             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
@@ -112,10 +137,7 @@ private fun PortraitEditorApp() {
                 )
 
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(NavyPanel, RoundedCornerShape(22.dp))
-                        .padding(18.dp),
+                    modifier = Modifier.fillMaxWidth().background(NavyPanel, RoundedCornerShape(22.dp)).padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Text("01  /  SOURCE FILE", color = BlueAccent, style = MaterialTheme.typography.labelMedium)
@@ -123,27 +145,80 @@ private fun PortraitEditorApp() {
                     Text(cdfName, color = MutedText, style = MaterialTheme.typography.bodySmall)
                     Button(
                         onClick = { picker.launch(arrayOf("*/*")) },
+                        enabled = !scanning,
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(13.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = BlueAccent)
                     ) {
-                        Text("OPEN PORTRAIT.CDF", color = Color.White)
+                        Text(if (scanning) "SCANNING CDF…" else "OPEN & SCAN PORTRAIT.CDF", color = Color.White)
                     }
                 }
 
                 Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(NavyPanel, RoundedCornerShape(22.dp))
-                        .padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                    modifier = Modifier.fillMaxWidth().background(NavyPanel, RoundedCornerShape(22.dp)).padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Text("02  /  EDITOR TOOLS", color = BlueAccent, style = MaterialTheme.typography.labelMedium)
-                    Text("Portrait workspace", color = MainText, style = MaterialTheme.typography.titleLarge)
-                    ToolRow("PORTRAIT DATABASE", "View indexed portrait records")
-                    ToolRow("SEARCH PLAYER CODE", "Find a player by code")
-                    ToolRow("BROWSE PORTRAITS", "Preview portraits from the CDF")
-                    ToolRow("REBUILD & EXPORT", "Create an updated CDF file")
+                    Text("02  /  PORTRAIT DATABASE", color = BlueAccent, style = MaterialTheme.typography.labelMedium)
+                    Text("Player code index", color = MainText, style = MaterialTheme.typography.titleLarge)
+                    if (currentIndex == null) {
+                        Text("Open a CDF file to scan its records and build a read-only player-code index.", color = MutedText)
+                    } else {
+                        Text(
+                            "${currentIndex.recordsScanned} records scanned  •  ${currentIndex.metadataRecords} metadata  •  ${currentIndex.textureRecords} texture records",
+                            color = MutedText,
+                            style = MaterialTheme.typography.bodySmall
+                        )
+                        Text(
+                            "${currentIndex.portraits.size} player-code matches found",
+                            color = MainText,
+                            style = MaterialTheme.typography.titleMedium
+                        )
+                        OutlinedTextField(
+                            value = search,
+                            onValueChange = { search = it.filter(Char::isDigit).take(4) },
+                            modifier = Modifier.fillMaxWidth(),
+                            label = { Text("Search player code") },
+                            singleLine = true,
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = MainText,
+                                unfocusedTextColor = MainText,
+                                focusedBorderColor = BlueAccent,
+                                unfocusedBorderColor = MutedText,
+                                focusedLabelColor = BlueAccent,
+                                unfocusedLabelColor = MutedText,
+                                cursorColor = BlueAccent
+                            )
+                        )
+                        if (matchingPortraits.isEmpty()) {
+                            Text("No matching player codes.", color = MutedText)
+                        } else {
+                            matchingPortraits.forEach { portrait ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth()
+                                        .background(NavyPanelRaised, RoundedCornerShape(12.dp))
+                                        .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("PLAYER CODE  ${portrait.playerCode}", color = MainText)
+                                    Text("RECORD ${portrait.recordIndex}", color = BlueAccent, style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                            if (currentIndex.portraits.size > matchingPortraits.size && search.isBlank()) {
+                                Text("Showing first 100 matches. More browsing controls will be added next.", color = MutedText, style = MaterialTheme.typography.bodySmall)
+                            }
+                        }
+                    }
+                }
+
+                Column(
+                    modifier = Modifier.fillMaxWidth().background(NavyPanel, RoundedCornerShape(22.dp)).padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text("03  /  NEXT MODULES", color = BlueAccent, style = MaterialTheme.typography.labelMedium)
+                    ToolRow("PORTRAIT PREVIEW", "Decode and display selected portrait")
+                    ToolRow("IMAGE REPLACEMENT", "Resize and replace a selected portrait")
+                    ToolRow("CDF REBUILD & EXPORT", "Build a separate updated CDF copy")
                 }
 
                 Surface(
@@ -151,17 +226,14 @@ private fun PortraitEditorApp() {
                     color = NavyPanelRaised,
                     shape = RoundedCornerShape(16.dp)
                 ) {
-                    Column(
-                        modifier = Modifier.padding(15.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
+                    Column(modifier = Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text("CURRENT STATUS", color = BlueAccent, style = MaterialTheme.typography.labelSmall)
                         Text(status, color = MainText, style = MaterialTheme.typography.bodySmall)
                     }
                 }
 
                 Text(
-                    "Build 1 is the native APK foundation. Original CDF data is not modified.",
+                    "Read-only CDF scan in this build. No portrait images are changed or exported yet.",
                     color = MutedText,
                     style = MaterialTheme.typography.labelSmall
                 )
@@ -174,17 +246,11 @@ private fun PortraitEditorApp() {
 @Composable
 private fun ToolRow(title: String, subtitle: String) {
     Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .background(NavyPanelRaised, RoundedCornerShape(14.dp))
-            .padding(13.dp),
+        modifier = Modifier.fillMaxWidth().background(NavyPanelRaised, RoundedCornerShape(14.dp)).padding(13.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(4.dp)
-        ) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(title, color = MainText, style = MaterialTheme.typography.labelLarge)
             Text(subtitle, color = MutedText, style = MaterialTheme.typography.bodySmall)
         }
