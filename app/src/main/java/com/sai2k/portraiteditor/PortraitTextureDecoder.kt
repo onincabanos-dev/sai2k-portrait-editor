@@ -3,6 +3,8 @@ package com.sai2k.portraiteditor
 import android.graphics.Bitmap
 import java.util.zip.InflaterInputStream
 import java.io.ByteArrayInputStream
+import java.io.File
+import java.io.RandomAccessFile
 
 /**
  * Port of the existing SAI2K portrait-engine.js block decoder.
@@ -26,6 +28,7 @@ object PortraitTextureDecoder {
         "-4 -6 -8 -9 3 5 7 8","-3 -5 -7 -9 2 4 6 8"
     ).map { row -> row.split(" ").map { it.toInt() }.toIntArray() }
 
+
     fun decode(cdfBytes: ByteArray, record: PortraitRecord): Bitmap {
         require(record.offset >= 0 && record.recordSize >= 16 &&
             record.offset.toLong() + record.recordSize <= cdfBytes.size.toLong()) {
@@ -36,6 +39,10 @@ object PortraitTextureDecoder {
         require(raw.size == record.unpackedSize && raw.size == 87408) {
             "Portrait texture size mismatch: expected 87408 bytes, got ${raw.size}."
         }
+        return decodeRaw(raw)
+    }
+
+    private fun decodeRaw(raw: ByteArray): Bitmap {
         require(raw.size >= 65536) { "Portrait texture payload is incomplete." }
         val pixels = ByteArray(256 * 256 * 4)
         val blocks = 64
@@ -67,6 +74,25 @@ object PortraitTextureDecoder {
             }
             bitmap.setPixels(argb, 0, 256, 0, 0, 256, 256)
         }
+    }
+
+
+    fun decode(file: File, record: PortraitRecord): Bitmap {
+        require(file.isFile && file.canRead()) { "Selected CDF file cannot be read." }
+        require(record.offset >= 0 && record.recordSize >= 16 &&
+            record.offset.toLong() + record.recordSize <= file.length()) {
+            "Portrait record is outside the selected CDF."
+        }
+        val compressed = ByteArray(record.recordSize - 16)
+        RandomAccessFile(file, "r").use { input ->
+            input.seek(record.offset.toLong() + 16L)
+            input.readFully(compressed)
+        }
+        val raw = InflaterInputStream(ByteArrayInputStream(compressed)).use { it.readBytes() }
+        require(raw.size == record.unpackedSize && raw.size == 87408) {
+            "Portrait texture size mismatch: expected 87408 bytes, got ${raw.size}."
+        }
+        return decodeRaw(raw)
     }
 
     private fun clamp(v: Int) = v.coerceIn(0, 255)
