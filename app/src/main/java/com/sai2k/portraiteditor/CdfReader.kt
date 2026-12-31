@@ -1,6 +1,8 @@
 package com.sai2k.portraiteditor
 
 import java.io.ByteArrayInputStream
+import java.io.File
+import java.io.RandomAccessFile
 import java.util.zip.InflaterInputStream
 import java.util.zip.CRC32
 
@@ -85,6 +87,53 @@ object CdfReader {
 
         require(offset == bytes.size) { "CDF file boundary mismatch." }
         return CdfIndex(recordIndex, metadataRecords, textureRecords, portraits)
+    }
+
+
+    fun scan(file: File, onProgress: (Int) -> Unit = {}): CdfIndex {
+        require(file.isFile && file.canRead()) { "Selected CDF file cannot be read." }
+        RandomAccessFile(file, "r").use { input ->
+            var offset = 0L
+            var recordIndex = 0
+            var metadataRecords = 0
+            var textureRecords = 0
+            var lastMetadata: ByteArray? = null
+            val portraits = mutableListOf<PortraitRecord>()
+            val header = ByteArray(16)
+            while (offset < input.length()) {
+                require(input.length() - offset >= 16L) { "Incomplete CDF header at byte $offset." }
+                input.seek(offset)
+                input.readFully(header)
+                val signature = readU32(header, 0)
+                require(signature == SIGNATURE) { "Unknown record signature at byte $offset. Scan stopped safely." }
+                val unpackedSize = readU32(header, 4)
+                val recordSizeLong = readU32(header, 8)
+                require(recordSizeLong >= 17L && recordSizeLong <= Int.MAX_VALUE) { "Invalid record length at byte $offset." }
+                require(offset + recordSizeLong <= input.length()) { "Record at byte $offset extends beyond the file." }
+                val recordSize = recordSizeLong.toInt()
+                when (unpackedSize) {
+                    METADATA_SIZE -> {
+                        val compressed = ByteArray(recordSize - 16)
+                        input.readFully(compressed)
+                        lastMetadata = inflateExact(compressed, METADATA_SIZE.toInt())
+                        metadataRecords++
+                    }
+                    PORTRAIT_SIZE -> {
+                        textureRecords++
+                        val metadata = lastMetadata
+                        if (metadata != null) {
+                            val code = codeForHash(readU32LittleEndian(metadata, 0))
+                            if (code != null) portraits += PortraitRecord(code, recordIndex, offset.toInt(), recordSize, unpackedSize.toInt())
+                        }
+                    }
+                }
+                offset += recordSizeLong
+                recordIndex++
+                if (recordIndex % 250 == 0) onProgress(recordIndex)
+            }
+            require(offset == input.length()) { "CDF file boundary mismatch." }
+            return CdfIndex(recordIndex, metadataRecords, textureRecords, portraits)
+        }
     }
 
     private fun readU32(bytes: ByteArray, offset: Int): Long =
