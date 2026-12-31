@@ -49,6 +49,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import java.security.MessageDigest
 import java.security.DigestOutputStream
+import java.io.File
+import java.io.FileOutputStream
 
 private val AppBackground = Color(0xFF070B13)
 private val NavyPanel = Color(0xFF101A2A)
@@ -73,7 +75,7 @@ private fun PortraitEditorApp() {
     var search by remember { mutableStateOf("") }
     var currentPage by remember { mutableIntStateOf(0) }
     var index by remember { mutableStateOf<CdfIndex?>(null) }
-    var cdfBytes by remember { mutableStateOf<ByteArray?>(null) }
+    var cdfFile by remember { mutableStateOf<File?>(null) }
     var decodedPage by remember { mutableStateOf<List<DecodedPortrait>>(emptyList()) }
     var decodingPage by remember { mutableStateOf(false) }
     var selectedPortrait by remember { mutableStateOf<DecodedPortrait?>(null) }
@@ -145,7 +147,7 @@ private fun PortraitEditorApp() {
         if (destinationUri == null) {
             status = "Save cancelled. No output file was created."
         } else {
-            val source = cdfBytes
+            val source = cdfFile
             val sourceIndex = index
             val stagedReplacements = replacementBitmaps.toMap()
             if (source == null || sourceIndex == null || stagedReplacements.isEmpty()) {
@@ -159,7 +161,7 @@ private fun PortraitEditorApp() {
                             val writeDigest = MessageDigest.getInstance("SHA-256")
                             context.contentResolver.openOutputStream(destinationUri, "w")?.use { output ->
                                 val checkedOutput = DigestOutputStream(output, writeDigest)
-                                CdfWriter.writeTo(source, sourceIndex, stagedReplacements, checkedOutput)
+                                CdfWriter.writeTo(source.readBytes(), sourceIndex, stagedReplacements, checkedOutput)
                                 checkedOutput.flush()
                             } ?: error("Android Files could not open the selected destination.")
 
@@ -228,7 +230,7 @@ private fun PortraitEditorApp() {
             scope.launch {
                 scanning = true
                 index = null
-                cdfBytes = null
+                cdfFile = null
                 decodedPage = emptyList()
                 search = ""
                 currentPage = 0
@@ -236,12 +238,14 @@ private fun PortraitEditorApp() {
                 status = "Reading and validating CDF records. Please wait…"
                 try {
                     val result = withContext(Dispatchers.IO) {
-                        val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
-                            ?: error("Android could not open the selected file.")
-                        CdfReader.scan(bytes) to bytes
+                        val cached = File(context.cacheDir, "sai2k_portrait_source.cdf")
+                        context.contentResolver.openInputStream(uri)?.use { input ->
+                            FileOutputStream(cached).use { output -> input.copyTo(output, 64 * 1024) }
+                        } ?: error("Android could not open the selected file.")
+                        CdfReader.scan(cached) to cached
                     }
                     index = result.first
-                    cdfBytes = result.second
+                    cdfFile = result.second
                     status = "Read-only scan complete. Loading portrait previews…"
                 } catch (error: Exception) {
                     status = "Scan stopped safely: ${error.message ?: "Unknown error"}. Original CDF was not modified."
@@ -287,8 +291,8 @@ private fun PortraitEditorApp() {
     val safePage = currentPage.coerceIn(0, pageCount - 1)
     val pagePortraits = matchingPortraits.drop(safePage * pageSize).take(pageSize)
 
-    LaunchedEffect(currentIndex, safePage, search, cdfBytes) {
-        val source = cdfBytes
+    LaunchedEffect(currentIndex, safePage, search, cdfFile) {
+        val source = cdfFile
         if (currentIndex == null || source == null) {
             decodedPage = emptyList()
         } else {
@@ -652,13 +656,13 @@ private fun PortraitEditorApp() {
                     )
                     Button(
                         onClick = {
-                            if (cdfBytes == null || index == null || replacementBitmaps.isEmpty()) {
+                            if (cdfFile == null || index == null || replacementBitmaps.isEmpty()) {
                                 status = "Open a CDF and import at least one replacement first."
                             } else {
                                 saveCdfLauncher.launch("PORTRAIT.CDF_edited")
                             }
                         },
-                        enabled = !exporting && cdfBytes != null && index != null && replacementBitmaps.isNotEmpty(),
+                        enabled = !exporting && cdfFile != null && index != null && replacementBitmaps.isNotEmpty(),
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(13.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = themeAccent)
