@@ -132,6 +132,8 @@ private fun PortraitEditorApp() {
     var exporting by remember { mutableStateOf(false) }
     var pendingPngExport by remember { mutableStateOf<Bitmap?>(null) }
     var showSettings by remember { mutableStateOf(false) }
+    var showExportConfirm by remember { mutableStateOf(false) }
+    var showReplaceConfirm by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val settingsPrefs = remember { context.getSharedPreferences("sai2k_settings", android.content.Context.MODE_PRIVATE) }
     var selectedTheme by remember { mutableStateOf(settingsPrefs.getString("appearance_theme", "Dark") ?: "Dark") }
@@ -495,7 +497,11 @@ private fun PortraitEditorApp() {
                         Button(
                             onClick = {
                                 replacementTargetCode = selected.record.playerCode
-                                imagePicker.launch(arrayOf("image/png", "image/jpeg"))
+                                if (confirmReplace) {
+                                    showReplaceConfirm = true
+                                } else {
+                                    imagePicker.launch(arrayOf("image/png", "image/jpeg"))
+                                }
                             },
                             modifier = Modifier.fillMaxWidth(),
                             colors = ButtonDefaults.buttonColors(containerColor = themeAccent)
@@ -504,7 +510,9 @@ private fun PortraitEditorApp() {
                             onClick = {
                                 val bitmapToSave = replacementBitmaps[selected.record.playerCode] ?: bitmap
                                 pendingPngExport = bitmapToSave
-                                if (exportFormat == "JPG") {
+                                if (confirmExport) {
+                                    showExportConfirm = true
+                                } else if (exportFormat == "JPG") {
                                     saveJpgLauncher.launch("PORTRAIT_${selected.record.playerCode}.jpg")
                                 } else {
                                     savePngLauncher.launch("PORTRAIT_${selected.record.playerCode}.png")
@@ -523,6 +531,42 @@ private fun PortraitEditorApp() {
                 }
             }
         }
+    }
+
+    if (showExportConfirm) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showExportConfirm = false; pendingPngExport = null },
+            title = { Text("Confirm Export") },
+            text = { Text("Export the selected portrait as $exportFormat?") },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    showExportConfirm = false
+                    val code = selectedPortrait?.record?.playerCode ?: "portrait"
+                    if (exportFormat == "JPG") saveJpgLauncher.launch("PORTRAIT_${code}.jpg")
+                    else savePngLauncher.launch("PORTRAIT_${code}.png")
+                }) { Text("CONTINUE") }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { showExportConfirm = false; pendingPngExport = null }) { Text("CANCEL") }
+            }
+        )
+    }
+
+    if (showReplaceConfirm) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showReplaceConfirm = false },
+            title = { Text("Confirm Replacement") },
+            text = { Text("Choose a PNG or JPG image to replace this player's portrait?") },
+            confirmButton = {
+                androidx.compose.material3.TextButton(onClick = {
+                    showReplaceConfirm = false
+                    imagePicker.launch(arrayOf("image/png", "image/jpeg"))
+                }) { Text("CONTINUE") }
+            },
+            dismissButton = {
+                androidx.compose.material3.TextButton(onClick = { showReplaceConfirm = false }) { Text("CANCEL") }
+            }
+        )
     }
 
     if (showSettings) {
