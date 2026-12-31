@@ -49,13 +49,17 @@ object CdfReader {
                 "Record at byte $offset extends beyond the file."
             }
 
-            if (unpackedSize == METADATA_SIZE || unpackedSize == PORTRAIT_SIZE) {
-                val compressed = bytes.copyOfRange(offset + 16, offset + recordSize)
-                val decoded = inflateExact(compressed, unpackedSize.toInt())
-                if (unpackedSize == METADATA_SIZE) {
-                    lastMetadata = decoded
+            when (unpackedSize) {
+                METADATA_SIZE -> {
+                    // Metadata is small and contains the player-code hash needed
+                    // to associate the following texture record.
+                    val compressed = bytes.copyOfRange(offset + 16, offset + recordSize)
+                    lastMetadata = inflateExact(compressed, METADATA_SIZE.toInt())
                     metadataRecords++
-                } else {
+                }
+                PORTRAIT_SIZE -> {
+                    // Do not inflate every 256x256 texture during indexing.
+                    // The gallery decoder loads only the visible page later.
                     textureRecords++
                     val metadata = lastMetadata
                     if (metadata != null) {
