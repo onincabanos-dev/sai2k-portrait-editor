@@ -161,7 +161,7 @@ private fun PortraitEditorApp() {
                             val writeDigest = MessageDigest.getInstance("SHA-256")
                             context.contentResolver.openOutputStream(destinationUri, "w")?.use { output ->
                                 val checkedOutput = DigestOutputStream(output, writeDigest)
-                                CdfWriter.writeTo(source.readBytes(), sourceIndex, stagedReplacements, checkedOutput)
+                                CdfWriter.writeTo(source, sourceIndex, stagedReplacements, checkedOutput)
                                 checkedOutput.flush()
                             } ?: error("Android Files could not open the selected destination.")
 
