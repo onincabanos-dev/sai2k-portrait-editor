@@ -47,6 +47,9 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
 import java.security.MessageDigest
 import java.security.DigestOutputStream
 import java.io.File
@@ -58,6 +61,52 @@ private val NavyPanelRaised = Color(0xFF15243A)
 private val BlueAccent = Color(0xFF438BFF)
 private val MainText = Color(0xFFF4F7FC)
 private val MutedText = Color(0xFF8998AC)
+
+private fun createProcessedReplacement(source: Bitmap, fitMode: String, quality: String): Bitmap {
+    val output = Bitmap.createBitmap(256, 256, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(output)
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    val sourceWidth = source.width.toFloat()
+    val sourceHeight = source.height.toFloat()
+    val scale = when (fitMode) {
+        "Fit" -> minOf(256f / sourceWidth, 256f / sourceHeight)
+        "Crop" -> maxOf(256f / sourceWidth, 256f / sourceHeight)
+        else -> 256f / sourceWidth
+    }
+    val drawWidth = if (fitMode == "Stretch") 256f else sourceWidth * scale
+    val drawHeight = if (fitMode == "Stretch") 256f else sourceHeight * scale
+    val left = (256f - drawWidth) / 2f
+    val top = (256f - drawHeight) / 2f
+    canvas.drawBitmap(source, null, RectF(left, top, left + drawWidth, top + drawHeight), paint)
+
+    val strength = when (quality) {
+        "480p" -> 0.0f
+        "720p" -> 0.10f
+        else -> 0.20f
+    }
+    if (strength > 0f) {
+        val pixels = IntArray(256 * 256)
+        output.getPixels(pixels, 0, 256, 0, 0, 256, 256)
+        val original = pixels.copyOf()
+        for (y in 1 until 255) {
+            for (x in 1 until 255) {
+                val i = y * 256 + x
+                val center = original[i]
+                val neighbors = intArrayOf(original[i - 1], original[i + 1], original[i - 256], original[i + 256])
+                fun channel(shift: Int): Int {
+                    val c = (center shr shift) and 0xFF
+                    val average = neighbors.sumOf { (it shr shift) and 0xFF } / 4
+                    return (c + ((c - average) * strength)).toInt().coerceIn(0, 255)
+                }
+                val a = (center ushr 24) and 0xFF
+                pixels[i] = (a shl 24) or (channel(16) shl 16) or (channel(8) shl 8) or channel(0)
+            }
+        }
+        output.setPixels(pixels, 0, 256, 0, 0, 256, 256)
+    }
+    if (source !== output && !source.isRecycled) source.recycle()
+    return output
+}
 
 private data class DecodedPortrait(val record: PortraitRecord, val bitmap: Bitmap?, val error: String? = null)
 
@@ -84,7 +133,14 @@ private fun PortraitEditorApp() {
     var pendingPngExport by remember { mutableStateOf<Bitmap?>(null) }
     var showSettings by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
-    var selectedTheme by remember { mutableStateOf(context.getSharedPreferences("sai2k_settings", android.content.Context.MODE_PRIVATE).getString("appearance_theme", "Dark") ?: "Dark") }
+    val settingsPrefs = remember { context.getSharedPreferences("sai2k_settings", android.content.Context.MODE_PRIVATE) }
+    var selectedTheme by remember { mutableStateOf(settingsPrefs.getString("appearance_theme", "Dark") ?: "Dark") }
+    var replacementQuality by remember { mutableStateOf(settingsPrefs.getString("replacement_quality", "1080p") ?: "1080p") }
+    var imageFit by remember { mutableStateOf(settingsPrefs.getString("image_fit", "Crop") ?: "Crop") }
+    var exportFormat by remember { mutableStateOf(settingsPrefs.getString("export_format", "PNG") ?: "PNG") }
+    var jpgQuality by remember { mutableIntStateOf(settingsPrefs.getInt("jpg_quality", 95)) }
+    var confirmExport by remember { mutableStateOf(settingsPrefs.getBoolean("confirm_export", true)) }
+    var confirmReplace by remember { mutableStateOf(settingsPrefs.getBoolean("confirm_replace", true)) }
     val themeBackground = when (selectedTheme) {
         "White" -> Color(0xFFF4F6FA)
         "Blue" -> Color(0xFF071426)
@@ -135,7 +191,17 @@ private fun PortraitEditorApp() {
     }
     val themeText = if (selectedTheme == "White") Color(0xFF111827) else MainText
     val themeMuted = if (selectedTheme == "White") Color(0xFF64748B) else MutedText
-    LaunchedEffect(selectedTheme) { context.getSharedPreferences("sai2k_settings", android.content.Context.MODE_PRIVATE).edit().putString("appearance_theme", selectedTheme).apply() }
+    LaunchedEffect(selectedTheme, replacementQuality, imageFit, exportFormat, jpgQuality, confirmExport, confirmReplace) {
+        settingsPrefs.edit()
+            .putString("appearance_theme", selectedTheme)
+            .putString("replacement_quality", replacementQuality)
+            .putString("image_fit", imageFit)
+            .putString("export_format", exportFormat)
+            .putInt("jpg_quality", jpgQuality)
+            .putBoolean("confirm_export", confirmExport)
+            .putBoolean("confirm_replace", confirmReplace)
+            .apply()
+    }
     var replacementTargetCode by remember { mutableStateOf<String?>(null) }
     val replacementBitmaps = remember { mutableStateMapOf<String, Bitmap>() }
     val scope = rememberCoroutineScope()
@@ -223,6 +289,37 @@ private fun PortraitEditorApp() {
         }
     }
 
+    val saveJpgLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("image/jpeg")
+    ) { destinationUri: Uri? ->
+        val bitmapToSave = pendingPngExport
+        pendingPngExport = null
+        if (destinationUri == null) {
+            status = "JPG export cancelled."
+        } else if (bitmapToSave == null) {
+            status = "JPG export unavailable. Reopen the portrait preview and try again."
+        } else {
+            scope.launch {
+                exporting = true
+                status = "Saving portrait JPG to the selected location…"
+                try {
+                    withContext(Dispatchers.IO) {
+                        context.contentResolver.openOutputStream(destinationUri, "w")?.use { output ->
+                            val saved = bitmapToSave.compress(Bitmap.CompressFormat.JPEG, jpgQuality, output)
+                            require(saved) { "Android could not encode the portrait as JPG." }
+                            output.flush()
+                        } ?: error("Android Files could not open the selected destination.")
+                    }
+                    status = "PORTRAIT JPG SAVED"
+                } catch (error: Exception) {
+                    status = "JPG export failed: ${error.message ?: "Unknown error"}"
+                } finally {
+                    exporting = false
+                }
+            }
+        }
+    }
+
     val picker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
@@ -269,10 +366,10 @@ private fun PortraitEditorApp() {
                             BitmapFactory.decodeStream(stream)
                         } ?: error("Could not decode the selected PNG/JPG image.")
                         require(sourceBitmap.width > 0 && sourceBitmap.height > 0) { "Image dimensions are invalid." }
-                        Bitmap.createScaledBitmap(sourceBitmap, 256, 256, true)
+                        createProcessedReplacement(sourceBitmap, imageFit, replacementQuality)
                     }
                     replacementBitmaps[targetCode] = resized
-                    status = "Replacement preview ready for player $targetCode (256 × 256). Original CDF is unchanged; this is not exported yet."
+                    status = "Replacement preview ready for player $targetCode (256 × 256 · $imageFit · $replacementQuality filter). Original CDF is unchanged; this is not exported yet."
                 } catch (error: Exception) {
                     status = "Image import failed: ${error.message ?: "Unknown error"}"
                 }
@@ -407,7 +504,11 @@ private fun PortraitEditorApp() {
                             onClick = {
                                 val bitmapToSave = replacementBitmaps[selected.record.playerCode] ?: bitmap
                                 pendingPngExport = bitmapToSave
-                                savePngLauncher.launch("PORTRAIT_${selected.record.playerCode}.png")
+                                if (exportFormat == "JPG") {
+                                    saveJpgLauncher.launch("PORTRAIT_${selected.record.playerCode}.jpg")
+                                } else {
+                                    savePngLauncher.launch("PORTRAIT_${selected.record.playerCode}.png")
+                                }
                             },
                             enabled = !exporting,
                             modifier = Modifier.fillMaxWidth(),
@@ -432,7 +533,7 @@ private fun PortraitEditorApp() {
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
-                    modifier = Modifier.padding(20.dp),
+                    modifier = Modifier.heightIn(max = 650.dp).verticalScroll(rememberScrollState()).padding(20.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     Text("SETTINGS", color = themeText, style = MaterialTheme.typography.titleLarge)
@@ -469,6 +570,71 @@ private fun PortraitEditorApp() {
                         }
                     }
                     Text("Current theme: $selectedTheme", color = themeMuted, style = MaterialTheme.typography.bodySmall)
+                    Text("IMAGE PROCESSING", color = themeAccent, style = MaterialTheme.typography.labelMedium)
+                    Text("PNG Replacement Quality Filter", color = themeText, style = MaterialTheme.typography.bodyMedium)
+                    Text("Controls sharpening strength only. CDF portraits remain 256 × 256.", color = themeMuted, style = MaterialTheme.typography.bodySmall)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("480p", "720p", "1080p").forEach { option ->
+                            Button(onClick = { replacementQuality = option }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = if (replacementQuality == option) themeAccent else themeRaised)) {
+                                Text(option, color = Color.White, style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                    Text("Image Fit", color = themeText, style = MaterialTheme.typography.bodyMedium)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("Crop", "Fit", "Stretch").forEach { option ->
+                            Button(onClick = { imageFit = option }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = if (imageFit == option) themeAccent else themeRaised)) {
+                                Text(option, color = Color.White, style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                    Text("EXPORT SETTINGS", color = themeAccent, style = MaterialTheme.typography.labelMedium)
+                    Text("Default Export Format", color = themeText, style = MaterialTheme.typography.bodyMedium)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("PNG", "JPG").forEach { option ->
+                            Button(onClick = { exportFormat = option }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = if (exportFormat == option) themeAccent else themeRaised)) {
+                                Text(option, color = Color.White)
+                            }
+                        }
+                    }
+                    Text("JPG Quality: $jpgQuality%", color = themeText, style = MaterialTheme.typography.bodyMedium)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(80, 90, 95, 100).forEach { option ->
+                            Button(onClick = { jpgQuality = option }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = if (jpgQuality == option) themeAccent else themeRaised)) {
+                                Text("$option", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                    Text("CONFIRMATION", color = themeAccent, style = MaterialTheme.typography.labelMedium)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Confirm Before Export", color = themeText, style = MaterialTheme.typography.bodyMedium)
+                            Text("Ask before opening the save dialog.", color = themeMuted, style = MaterialTheme.typography.bodySmall)
+                        }
+                        androidx.compose.material3.Switch(checked = confirmExport, onCheckedChange = { confirmExport = it })
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text("Confirm Before Replace", color = themeText, style = MaterialTheme.typography.bodyMedium)
+                            Text("Ask before importing a replacement.", color = themeMuted, style = MaterialTheme.typography.bodySmall)
+                        }
+                        androidx.compose.material3.Switch(checked = confirmReplace, onCheckedChange = { confirmReplace = it })
+                    }
+                    Text("RESET", color = themeAccent, style = MaterialTheme.typography.labelMedium)
+                    Button(
+                        onClick = {
+                            selectedTheme = "Dark"
+                            replacementQuality = "1080p"
+                            imageFit = "Crop"
+                            exportFormat = "PNG"
+                            jpgQuality = 95
+                            confirmExport = true
+                            confirmReplace = true
+                            status = "Settings reset to defaults."
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = themeRaised)
+                    ) { Text("RESET ALL SETTINGS") }
                     Button(
                         onClick = { showSettings = false },
                         modifier = Modifier.fillMaxWidth(),
