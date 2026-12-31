@@ -1,6 +1,7 @@
 package com.sai2k.portraiteditor
 
 import android.net.Uri
+import android.provider.DocumentsContract
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.os.Bundle
@@ -108,6 +109,25 @@ private fun createProcessedReplacement(source: Bitmap, fitMode: String, quality:
     return output
 }
 
+private fun createImageInFolder(
+    context: android.content.Context,
+    treeUri: Uri,
+    fileName: String,
+    mimeType: String,
+    bitmap: Bitmap,
+    format: Bitmap.CompressFormat,
+    quality: Int
+) {
+    val rootId = DocumentsContract.getTreeDocumentId(treeUri)
+    val parentUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, rootId)
+    val outputUri = DocumentsContract.createDocument(context.contentResolver, parentUri, mimeType, fileName)
+        ?: error("Could not create the image in the selected export folder.")
+    context.contentResolver.openOutputStream(outputUri, "w")?.use { output ->
+        require(bitmap.compress(format, quality, output)) { "Image encoding failed." }
+        output.flush()
+    } ?: error("Could not open the new image file.")
+}
+
 private data class DecodedPortrait(val record: PortraitRecord, val bitmap: Bitmap?, val error: String? = null)
 
 class MainActivity : ComponentActivity() {
@@ -143,6 +163,8 @@ private fun PortraitEditorApp() {
     var jpgQuality by remember { mutableIntStateOf(settingsPrefs.getInt("jpg_quality", 95)) }
     var confirmExport by remember { mutableStateOf(settingsPrefs.getBoolean("confirm_export", true)) }
     var confirmReplace by remember { mutableStateOf(settingsPrefs.getBoolean("confirm_replace", true)) }
+    var defaultImageFolder by remember { mutableStateOf(settingsPrefs.getString("default_image_folder", null)) }
+    var defaultImageFolderLabel by remember { mutableStateOf(settingsPrefs.getString("default_image_folder_label", "Android Files save dialog") ?: "Android Files save dialog") }
     val themeBackground = when (selectedTheme) {
         "White" -> Color(0xFFF4F6FA)
         "Blue" -> Color(0xFF071426)
@@ -193,7 +215,7 @@ private fun PortraitEditorApp() {
     }
     val themeText = if (selectedTheme == "White") Color(0xFF111827) else MainText
     val themeMuted = if (selectedTheme == "White") Color(0xFF64748B) else MutedText
-    LaunchedEffect(selectedTheme, replacementQuality, imageFit, exportFormat, jpgQuality, confirmExport, confirmReplace) {
+    LaunchedEffect(selectedTheme, replacementQuality, imageFit, exportFormat, jpgQuality, confirmExport, confirmReplace, defaultImageFolder, defaultImageFolderLabel) {
         settingsPrefs.edit()
             .putString("appearance_theme", selectedTheme)
             .putString("replacement_quality", replacementQuality)
@@ -202,12 +224,32 @@ private fun PortraitEditorApp() {
             .putInt("jpg_quality", jpgQuality)
             .putBoolean("confirm_export", confirmExport)
             .putBoolean("confirm_replace", confirmReplace)
+            .putString("default_image_folder", defaultImageFolder)
+            .putString("default_image_folder_label", defaultImageFolderLabel)
             .apply()
     }
     var replacementTargetCode by remember { mutableStateOf<String?>(null) }
     val replacementBitmaps = remember { mutableStateMapOf<String, Bitmap>() }
     val scope = rememberCoroutineScope()
 
+
+    val folderPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                )
+                defaultImageFolder = uri.toString()
+                defaultImageFolderLabel = DocumentsContract.getTreeDocumentId(uri).substringAfterLast(':').ifBlank { "Selected folder" }
+                status = "Default image export folder updated."
+            } catch (error: Exception) {
+                status = "Could not save folder permission: ${error.message ?: "Unknown error"}"
+            }
+        }
+    }
 
     val saveCdfLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.CreateDocument("application/octet-stream")
@@ -512,10 +554,23 @@ private fun PortraitEditorApp() {
                                 pendingPngExport = bitmapToSave
                                 if (confirmExport) {
                                     showExportConfirm = true
-                                } else if (exportFormat == "JPG") {
-                                    saveJpgLauncher.launch("PORTRAIT_${selected.record.playerCode}.jpg")
                                 } else {
-                                    savePngLauncher.launch("PORTRAIT_${selected.record.playerCode}.png")
+                                    val folder = defaultImageFolder?.let(Uri::parse)
+                                    if (folder != null) {
+                                        scope.launch {
+                                            exporting = true
+                                            try {
+                                                withContext(Dispatchers.IO) {
+                                                    if (exportFormat == "JPG") createImageInFolder(context, folder, "PORTRAIT_${selected.record.playerCode}.jpg", "image/jpeg", bitmapToSave, Bitmap.CompressFormat.JPEG, jpgQuality)
+                                                    else createImageInFolder(context, folder, "PORTRAIT_${selected.record.playerCode}.png", "image/png", bitmapToSave, Bitmap.CompressFormat.PNG, 100)
+                                                }
+                                                status = "PORTRAIT ${exportFormat} SAVED TO DEFAULT FOLDER"
+                                            } catch (error: Exception) {
+                                                status = "Image export failed: ${error.message ?: "Unknown error"}"
+                                            } finally { exporting = false }
+                                        }
+                                    } else if (exportFormat == "JPG") saveJpgLauncher.launch("PORTRAIT_${selected.record.playerCode}.jpg")
+                                    else savePngLauncher.launch("PORTRAIT_${selected.record.playerCode}.png")
                                 }
                             },
                             enabled = !exporting,
@@ -542,7 +597,22 @@ private fun PortraitEditorApp() {
                 androidx.compose.material3.TextButton(onClick = {
                     showExportConfirm = false
                     val code = selectedPortrait?.record?.playerCode ?: "portrait"
-                    if (exportFormat == "JPG") saveJpgLauncher.launch("PORTRAIT_${code}.jpg")
+                    val bitmap = pendingPngExport
+                    val folder = defaultImageFolder?.let(Uri::parse)
+                    if (folder != null && bitmap != null) {
+                        scope.launch {
+                            exporting = true
+                            try {
+                                withContext(Dispatchers.IO) {
+                                    if (exportFormat == "JPG") createImageInFolder(context, folder, "PORTRAIT_${code}.jpg", "image/jpeg", bitmap, Bitmap.CompressFormat.JPEG, jpgQuality)
+                                    else createImageInFolder(context, folder, "PORTRAIT_${code}.png", "image/png", bitmap, Bitmap.CompressFormat.PNG, 100)
+                                }
+                                status = "PORTRAIT ${exportFormat} SAVED TO DEFAULT FOLDER"
+                            } catch (error: Exception) {
+                                status = "Image export failed: ${error.message ?: "Unknown error"}"
+                            } finally { exporting = false; pendingPngExport = null }
+                        }
+                    } else if (exportFormat == "JPG") saveJpgLauncher.launch("PORTRAIT_${code}.jpg")
                     else savePngLauncher.launch("PORTRAIT_${code}.png")
                 }) { Text("CONTINUE") }
             },
@@ -649,6 +719,23 @@ private fun PortraitEditorApp() {
                             }
                         }
                     }
+                    Text("DEFAULT IMAGE EXPORT FOLDER", color = themeAccent, style = MaterialTheme.typography.labelMedium)
+                    Text(defaultImageFolderLabel, color = themeMuted, style = MaterialTheme.typography.bodySmall)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(onClick = { folderPicker.launch(defaultImageFolder?.let(Uri::parse)) }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = themeAccent)) {
+                            Text("CHOOSE FOLDER", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                        }
+                        Button(onClick = {
+                            defaultImageFolder?.let { saved ->
+                                try { context.contentResolver.releasePersistableUriPermission(Uri.parse(saved), android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION) } catch (_: Exception) {}
+                            }
+                            defaultImageFolder = null
+                            defaultImageFolderLabel = "Android Files save dialog"
+                        }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = themeRaised)) {
+                            Text("CLEAR", color = Color.White, style = MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                    Text("Used for PNG/JPG exports. CDF export keeps its separate Android Files save flow.", color = themeMuted, style = MaterialTheme.typography.bodySmall)
                     Text("CONFIRMATION", color = themeAccent, style = MaterialTheme.typography.labelMedium)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                         Column(Modifier.weight(1f)) {
@@ -674,6 +761,9 @@ private fun PortraitEditorApp() {
                             jpgQuality = 95
                             confirmExport = true
                             confirmReplace = true
+                            defaultImageFolder?.let { saved -> try { context.contentResolver.releasePersistableUriPermission(Uri.parse(saved), android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION) } catch (_: Exception) {} }
+                            defaultImageFolder = null
+                            defaultImageFolderLabel = "Android Files save dialog"
                             status = "Settings reset to defaults."
                         },
                         modifier = Modifier.fillMaxWidth(),
