@@ -1,6 +1,8 @@
 package com.sai2k.portraiteditor
 
 import android.net.Uri
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -363,6 +365,24 @@ private fun PortraitEditorApp() {
                         }
                         Text("PLAYER CODE  ${selected.record.playerCode}", color = themeText, style = MaterialTheme.typography.titleMedium)
                         Text("RECORD  ${selected.record.recordIndex}", color = themeMuted, style = MaterialTheme.typography.bodySmall)
+                        Column(
+                            modifier = Modifier.fillMaxWidth().background(themeRaised, RoundedCornerShape(14.dp)).padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text("IMAGE INFO", color = themeAccent, style = MaterialTheme.typography.labelMedium)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Preview dimensions", color = themeMuted, style = MaterialTheme.typography.bodySmall); Text("256 × 256 px", color = themeText, style = MaterialTheme.typography.bodySmall) }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Bitmap format", color = themeMuted, style = MaterialTheme.typography.bodySmall); Text("ARGB_8888", color = themeText, style = MaterialTheme.typography.bodySmall) }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Decoded bitmap size", color = themeMuted, style = MaterialTheme.typography.bodySmall); Text("${bitmap.byteCount / 1024} KB", color = themeText, style = MaterialTheme.typography.bodySmall) }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("CDF texture size", color = themeMuted, style = MaterialTheme.typography.bodySmall); Text("${selected.record.unpackedSize} bytes", color = themeText, style = MaterialTheme.typography.bodySmall) }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Compressed record data", color = themeMuted, style = MaterialTheme.typography.bodySmall); Text("${(selected.record.recordSize - 16).coerceAtLeast(0)} bytes", color = themeText, style = MaterialTheme.typography.bodySmall) }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Mipmap chain", color = themeMuted, style = MaterialTheme.typography.bodySmall); Text("9 levels", color = themeText, style = MaterialTheme.typography.bodySmall) }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("Portrait status", color = themeMuted, style = MaterialTheme.typography.bodySmall); Text(if (replacement != null) "REPLACED" else "ORIGINAL", color = themeAccent, style = MaterialTheme.typography.bodySmall) }
+                            Button(onClick = {
+                                val clipboard = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                clipboard.setPrimaryClip(ClipData.newPlainText("Player Code", selected.record.playerCode))
+                                status = "Player code ${selected.record.playerCode} copied."
+                            }, modifier = Modifier.fillMaxWidth(), colors = ButtonDefaults.buttonColors(containerColor = themeAccent)) { Text("COPY PLAYER CODE") }
+                        }
                         if (replacement != null) {
                             Text("PORTRAIT UPDATED · REPLACEMENT ACTIVE", color = themeAccent, style = MaterialTheme.typography.labelMedium)
                             Text("The gallery now displays your replacement image. It is staged in memory only.", color = themeMuted, style = MaterialTheme.typography.bodySmall)
