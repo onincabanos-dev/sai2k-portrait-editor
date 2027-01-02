@@ -518,7 +518,8 @@ private fun PortraitEditorApp() {
                         require(sourceBitmap.width > 0 && sourceBitmap.height > 0) { "Image dimensions are invalid." }
                         createProcessedReplacement(sourceBitmap, imageFit, replacementQuality)
                     }
-                    val previous = replacementBitmaps[targetCode]?.copy(Bitmap.Config.ARGB_8888, false)
+                    val oldCurrent = replacementBitmaps[targetCode]
+                    val previous = oldCurrent?.copy(Bitmap.Config.ARGB_8888, false)
                     val next = resized.copy(Bitmap.Config.ARGB_8888, false)
                     undoHistory.add(ReplacementHistoryEntry(targetCode, previous, next))
                     if (undoHistory.size > 30) {
@@ -527,6 +528,7 @@ private fun PortraitEditorApp() {
                     redoHistory.forEach { it.before?.recycle(); it.after.recycle() }
                     redoHistory.clear()
                     replacementBitmaps[targetCode] = resized
+                    oldCurrent?.takeIf { !it.isRecycled }?.recycle()
                     status = "Replacement preview ready for player $targetCode (256 × 256 · $imageFit · $replacementQuality filter). Original CDF is unchanged; this is not exported yet."
                 } catch (error: Exception) {
                     status = "Image import failed: ${error.message ?: "Unknown error"}"
