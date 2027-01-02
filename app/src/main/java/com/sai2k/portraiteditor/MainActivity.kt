@@ -450,9 +450,24 @@ private fun PortraitEditorApp() {
         if (uri != null) {
             scope.launch {
                 scanning = true
+                // Drop all state tied to the previous CDF before loading another file.
+                selectedPortrait = null
+                decodedPage.forEach { item ->
+                    item.bitmap?.takeIf { !it.isRecycled }?.recycle()
+                }
+                decodedPage = emptyList()
+                replacementBitmaps.values.forEach { bitmap ->
+                    if (!bitmap.isRecycled) bitmap.recycle()
+                }
+                replacementBitmaps.clear()
+                (undoHistory + redoHistory).forEach { entry ->
+                    entry.before?.takeIf { !it.isRecycled }?.recycle()
+                    entry.after.takeIf { !it.isRecycled }?.recycle()
+                }
+                undoHistory.clear()
+                redoHistory.clear()
                 index = null
                 cdfFile = null
-                decodedPage = emptyList()
                 search = ""
                 currentPage = 0
                 cdfName = uri.lastPathSegment ?: "PORTRAIT.CDF selected"
@@ -486,8 +501,19 @@ private fun PortraitEditorApp() {
                 status = "Importing replacement image for player $targetCode…"
                 try {
                     val resized = withContext(Dispatchers.IO) {
+                        // Read dimensions first and sample very large images before decoding.
+                        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                        context.contentResolver.openInputStream(uri)?.use { stream ->
+                            BitmapFactory.decodeStream(stream, null, bounds)
+                        } ?: error("Could not read the selected PNG/JPG image.")
+                        require(bounds.outWidth > 0 && bounds.outHeight > 0) { "Image dimensions are invalid or unsupported." }
+                        var sampleSize = 1
+                        while (maxOf(bounds.outWidth, bounds.outHeight) / sampleSize > 2048) {
+                            sampleSize *= 2
+                        }
+                        val options = BitmapFactory.Options().apply { inSampleSize = sampleSize }
                         val sourceBitmap = context.contentResolver.openInputStream(uri)?.use { stream ->
-                            BitmapFactory.decodeStream(stream)
+                            BitmapFactory.decodeStream(stream, null, options)
                         } ?: error("Could not decode the selected PNG/JPG image.")
                         require(sourceBitmap.width > 0 && sourceBitmap.height > 0) { "Image dimensions are invalid." }
                         createProcessedReplacement(sourceBitmap, imageFit, replacementQuality)
@@ -527,24 +553,31 @@ private fun PortraitEditorApp() {
     val pagePortraits = matchingPortraits.drop(safePage * pageSize).take(pageSize)
 
     LaunchedEffect(currentIndex, safePage, search, sortBy, cdfFile) {
+        selectedPortrait = null
+        decodedPage.forEach { item ->
+            item.bitmap?.takeIf { !it.isRecycled }?.recycle()
+        }
+        decodedPage = emptyList()
         val source = cdfFile
         if (currentIndex == null || source == null) {
-            decodedPage = emptyList()
+            decodingPage = false
         } else {
             decodingPage = true
-            decodedPage = emptyList()
-            val decoded = withContext(Dispatchers.IO) {
-                pagePortraits.map { record ->
-                    try {
-                        DecodedPortrait(record, PortraitTextureDecoder.decode(source, record))
-                    } catch (e: Exception) {
-                        DecodedPortrait(record, null, e.message ?: "Decode failed")
+            try {
+                val decoded = withContext(Dispatchers.IO) {
+                    pagePortraits.map { record ->
+                        try {
+                            DecodedPortrait(record, PortraitTextureDecoder.decode(source, record))
+                        } catch (e: Exception) {
+                            DecodedPortrait(record, null, e.message ?: "Decode failed")
+                        }
                     }
                 }
+                decodedPage = decoded
+                status = "Page ${safePage + 1} preview decode complete. Original CDF remains unchanged."
+            } finally {
+                decodingPage = false
             }
-            decodedPage = decoded
-            decodingPage = false
-            status = "Page ${safePage + 1} preview decode complete. Original CDF remains unchanged."
         }
     }
 
