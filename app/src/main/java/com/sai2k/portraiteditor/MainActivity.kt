@@ -495,8 +495,14 @@ private fun PortraitEditorApp() {
     val imagePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
-        val targetCode = replacementTargetCode
-        if (uri != null && targetCode != null) {
+        // Keep the selected player as a fallback in case the picker returns after
+        // the preview dialog has been recreated by the activity lifecycle.
+        val targetCode = replacementTargetCode ?: selectedPortrait?.record?.playerCode
+        if (uri == null) {
+            status = "Image import cancelled."
+        } else if (targetCode == null) {
+            status = "Import target was lost. Reopen the portrait preview and try again."
+        } else {
             scope.launch {
                 status = "Importing replacement image for player $targetCode…"
                 try {
@@ -529,6 +535,13 @@ private fun PortraitEditorApp() {
                     redoHistory.clear()
                     replacementBitmaps[targetCode] = resized
                     oldCurrent?.takeIf { !it.isRecycled }?.recycle()
+                    // Rebind the preview to the currently decoded original portrait.
+                    // This restores the BEFORE / AFTER comparison if Android recreated
+                    // the activity while the document picker was open.
+                    decodedPage.firstOrNull { it.record.playerCode == targetCode }?.let {
+                        selectedPortrait = it
+                    }
+                    replacementTargetCode = null
                     status = "Replacement preview ready for player $targetCode (256 × 256 · $imageFit · $replacementQuality filter). Original CDF is unchanged; this is not exported yet."
                 } catch (error: Exception) {
                     status = "Image import failed: ${error.message ?: "Unknown error"}"
