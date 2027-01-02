@@ -151,6 +151,7 @@ private class CountingOutputStream(output: java.io.OutputStream) : java.io.Filte
     }
 }
 
+// Display file sizes with binary B / KB / MB / GB units.
 private fun formatFileSize(bytes: Long): String {
     if (bytes < 1024L) return "$bytes B"
     val kb = bytes / 1024.0
