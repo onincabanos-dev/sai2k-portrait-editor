@@ -157,6 +157,7 @@ private fun PortraitEditorApp() {
     var cdfName by remember { mutableStateOf("No PORTRAIT.CDF selected") }
     var status by remember { mutableStateOf("Select your game PORTRAIT.CDF to begin.") }
     var search by remember { mutableStateOf("") }
+    var sortBy by remember { mutableStateOf("Player Code ↑") }
     var currentPage by remember { mutableIntStateOf(0) }
     var index by remember { mutableStateOf<CdfIndex?>(null) }
     var cdfFile by remember { mutableStateOf<File?>(null) }
@@ -451,10 +452,16 @@ private fun PortraitEditorApp() {
     }
 
     val currentIndex = index
-    val matchingPortraits = remember(currentIndex, search) {
-        currentIndex?.portraits
+    val matchingPortraits = remember(currentIndex, search, sortBy) {
+        val filtered = currentIndex?.portraits
             ?.filter { search.isBlank() || it.playerCode.contains(search.trim()) }
             .orEmpty()
+        when (sortBy) {
+            "Player Code ↓" -> filtered.sortedByDescending { it.playerCode.toIntOrNull() ?: Int.MAX_VALUE }
+            "Record Number ↑" -> filtered.sortedBy { it.recordIndex }
+            "Record Number ↓" -> filtered.sortedByDescending { it.recordIndex }
+            else -> filtered.sortedBy { it.playerCode.toIntOrNull() ?: Int.MAX_VALUE }
+        }
     }
     val pageSize = 20
     val pageCount = maxOf(1, (matchingPortraits.size + pageSize - 1) / pageSize)
@@ -895,6 +902,16 @@ private fun PortraitEditorApp() {
                             color = themeText,
                             style = MaterialTheme.typography.titleMedium
                         )
+                        Text("SORT BY", color = themeAccent, style = MaterialTheme.typography.labelMedium)
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            listOf("Player Code ↑", "Player Code ↓", "Record Number ↑", "Record Number ↓").forEach { option ->
+                                Button(
+                                    onClick = { sortBy = option; currentPage = 0 },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    colors = ButtonDefaults.buttonColors(containerColor = if (sortBy == option) themeAccent else themeRaised)
+                                ) { Text(option, color = Color.White, style = MaterialTheme.typography.labelSmall) }
+                            }
+                        }
                         OutlinedTextField(
                             value = search,
                             onValueChange = { search = it.filter(Char::isDigit).take(4); currentPage = 0 },
