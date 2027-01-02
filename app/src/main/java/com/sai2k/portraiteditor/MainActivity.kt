@@ -158,6 +158,7 @@ private fun PortraitEditorApp() {
     var status by remember { mutableStateOf("Select your game PORTRAIT.CDF to begin.") }
     var search by remember { mutableStateOf("") }
     var sortBy by remember { mutableStateOf("Player Code ↑") }
+    var showSortOptions by remember { mutableStateOf(false) }
     var currentPage by remember { mutableIntStateOf(0) }
     var index by remember { mutableStateOf<CdfIndex?>(null) }
     var cdfFile by remember { mutableStateOf<File?>(null) }
@@ -902,14 +903,27 @@ private fun PortraitEditorApp() {
                             color = themeText,
                             style = MaterialTheme.typography.titleMedium
                         )
-                        Text("SORT BY", color = themeAccent, style = MaterialTheme.typography.labelMedium)
                         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            listOf("Player Code ↑", "Player Code ↓", "Record Number ↑", "Record Number ↓").forEach { option ->
-                                Button(
-                                    onClick = { sortBy = option; currentPage = 0 },
-                                    modifier = Modifier.fillMaxWidth(),
-                                    colors = ButtonDefaults.buttonColors(containerColor = if (sortBy == option) themeAccent else themeRaised)
-                                ) { Text(option, color = Color.White, style = MaterialTheme.typography.labelSmall) }
+                            Button(
+                                onClick = { showSortOptions = !showSortOptions },
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(containerColor = themeRaised)
+                            ) {
+                                Text(if (showSortOptions) "SORT BY: $sortBy  ▴" else "SORT BY: $sortBy  ▾", color = themeText, style = MaterialTheme.typography.labelMedium)
+                            }
+                            if (showSortOptions) {
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().background(themeBackground, RoundedCornerShape(12.dp)).padding(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    listOf("Player Code ↑", "Player Code ↓", "Record Number ↑", "Record Number ↓").forEach { option ->
+                                        Button(
+                                            onClick = { sortBy = option; currentPage = 0; showSortOptions = false },
+                                            modifier = Modifier.fillMaxWidth(),
+                                            colors = ButtonDefaults.buttonColors(containerColor = if (sortBy == option) themeAccent else themeRaised)
+                                        ) { Text(option, color = Color.White, style = MaterialTheme.typography.labelSmall) }
+                                    }
+                                }
                             }
                         }
                         OutlinedTextField(
