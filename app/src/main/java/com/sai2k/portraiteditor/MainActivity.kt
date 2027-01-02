@@ -494,10 +494,11 @@ private fun PortraitEditorApp() {
     }
 
     val imagePicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
+        contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
-        // Keep the selected player as a fallback in case the picker returns after
-        // the preview dialog has been recreated by the activity lifecycle.
+        // GetContent uses Android's image chooser and returns a temporary read grant.
+        // Report callback entry immediately so picker/processing failures are visible.
+        status = if (uri == null) "Image picker closed without a selection." else "Image selected. Preparing replacement…"
         val targetCode = replacementTargetCode ?: selectedPortrait?.record?.playerCode
         if (uri == null) {
             status = "Image import cancelled."
@@ -694,7 +695,7 @@ private fun PortraitEditorApp() {
                                 if (confirmReplace) {
                                     showReplaceConfirm = true
                                 } else {
-                                    imagePicker.launch(arrayOf("image/png", "image/jpeg"))
+                                    imagePicker.launch("image/*")
                                 }
                             },
                             modifier = Modifier.fillMaxWidth(),
