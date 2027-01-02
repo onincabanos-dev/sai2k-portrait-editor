@@ -469,7 +469,7 @@ private fun PortraitEditorApp() {
     val safePage = currentPage.coerceIn(0, pageCount - 1)
     val pagePortraits = matchingPortraits.drop(safePage * pageSize).take(pageSize)
 
-    LaunchedEffect(currentIndex, safePage, search, cdfFile) {
+    LaunchedEffect(currentIndex, safePage, search, sortBy, cdfFile) {
         val source = cdfFile
         if (currentIndex == null || source == null) {
             decodedPage = emptyList()
