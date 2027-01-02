@@ -38,6 +38,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -292,7 +293,7 @@ private fun PortraitEditorApp() {
             .putString("default_image_folder_label", defaultImageFolderLabel)
             .apply()
     }
-    var replacementTargetCode by remember { mutableStateOf<String?>(null) }
+    var replacementTargetCode by rememberSaveable { mutableStateOf<String?>(null) }
     val replacementBitmaps = remember { mutableStateMapOf<String, Bitmap>() }
     val undoHistory = remember { mutableStateListOf<ReplacementHistoryEntry>() }
     val redoHistory = remember { mutableStateListOf<ReplacementHistoryEntry>() }
@@ -540,8 +541,8 @@ private fun PortraitEditorApp() {
                     // the activity while the document picker was open.
                     decodedPage.firstOrNull { it.record.playerCode == targetCode }?.let {
                         selectedPortrait = it
+                        replacementTargetCode = null
                     }
-                    replacementTargetCode = null
                     status = "Replacement preview ready for player $targetCode (256 × 256 · $imageFit · $replacementQuality filter). Original CDF is unchanged; this is not exported yet."
                 } catch (error: Exception) {
                     status = "Image import failed: ${error.message ?: "Unknown error"}"
@@ -589,6 +590,14 @@ private fun PortraitEditorApp() {
                     }
                 }
                 decodedPage = decoded
+                // Android may recreate the Activity while its document picker is open.
+                // Restore the imported player's preview after the page is decoded again.
+                replacementTargetCode?.let { pendingCode ->
+                    decoded.firstOrNull { it.record.playerCode == pendingCode }?.let { restored ->
+                        selectedPortrait = restored
+                        replacementTargetCode = null
+                    }
+                }
                 status = "Page ${safePage + 1} preview decode complete. Original CDF remains unchanged."
             } finally {
                 decodingPage = false
