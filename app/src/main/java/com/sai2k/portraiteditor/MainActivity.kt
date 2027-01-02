@@ -494,11 +494,9 @@ private fun PortraitEditorApp() {
     }
 
     val imagePicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.GetContent()
+        contract = ActivityResultContracts.OpenDocument()
     ) { uri: Uri? ->
-        // GetContent uses Android's image chooser and returns a temporary read grant.
-        // Report callback entry immediately so picker/processing failures are visible.
-        status = if (uri == null) "Image picker closed without a selection." else "Image selected. Preparing replacement…"
+        // Keep the proven document-picker flow from the last working APK.
         val targetCode = replacementTargetCode ?: selectedPortrait?.record?.playerCode
         if (uri == null) {
             status = "Image import cancelled."
@@ -509,7 +507,6 @@ private fun PortraitEditorApp() {
                 status = "Importing replacement image for player $targetCode…"
                 try {
                     val resized = withContext(Dispatchers.IO) {
-                        // Read dimensions first and sample very large images before decoding.
                         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                         context.contentResolver.openInputStream(uri)?.use { stream ->
                             BitmapFactory.decodeStream(stream, null, bounds)
@@ -526,8 +523,7 @@ private fun PortraitEditorApp() {
                         require(sourceBitmap.width > 0 && sourceBitmap.height > 0) { "Image dimensions are invalid." }
                         createProcessedReplacement(sourceBitmap, imageFit, replacementQuality)
                     }
-                    val oldCurrent = replacementBitmaps[targetCode]
-                    val previous = oldCurrent?.copy(Bitmap.Config.ARGB_8888, false)
+                    val previous = replacementBitmaps[targetCode]?.copy(Bitmap.Config.ARGB_8888, false)
                     val next = resized.copy(Bitmap.Config.ARGB_8888, false)
                     undoHistory.add(ReplacementHistoryEntry(targetCode, previous, next))
                     if (undoHistory.size > 30) {
@@ -536,23 +532,11 @@ private fun PortraitEditorApp() {
                     redoHistory.forEach { it.before?.recycle(); it.after.recycle() }
                     redoHistory.clear()
                     replacementBitmaps[targetCode] = resized
-                    oldCurrent?.takeIf { !it.isRecycled }?.recycle()
-                    // Always reopen the target preview after import. The page list can be
-                    // temporarily empty when Android returns from the external picker or
-                    // recreates the Activity, so decode the original target directly as a
-                    // fallback instead of silently leaving the user on the gallery.
-                    val restoredPortrait = decodedPage.firstOrNull {
-                        it.record.playerCode == targetCode
-                    } ?: withContext(Dispatchers.IO) {
-                        val sourceFile = cdfFile ?: error("The source CDF is no longer available. Reopen PORTRAIT.CDF and try again.")
-                        val targetRecord = index?.portraits?.firstOrNull {
-                            it.playerCode == targetCode
-                        } ?: error("Player $targetCode was not found in the current CDF index.")
-                        DecodedPortrait(targetRecord, PortraitTextureDecoder.decode(sourceFile, targetRecord))
+                    decodedPage.firstOrNull { it.record.playerCode == targetCode }?.let {
+                        selectedPortrait = it
                     }
-                    selectedPortrait = restoredPortrait
                     replacementTargetCode = null
-                    status = "Replacement preview ready for player $targetCode. BEFORE / AFTER comparison is active; export the edited CDF to apply it to the game."
+                    status = "Replacement preview ready for player $targetCode (256 × 256 · $imageFit · $replacementQuality filter). BEFORE / AFTER comparison is active."
                 } catch (error: Exception) {
                     status = "Image import failed: ${error.message ?: "Unknown error"}"
                 }
@@ -703,7 +687,7 @@ private fun PortraitEditorApp() {
                                 if (confirmReplace) {
                                     showReplaceConfirm = true
                                 } else {
-                                    imagePicker.launch("image/*")
+                                    imagePicker.launch(arrayOf("image/png", "image/jpeg"))
                                 }
                             },
                             modifier = Modifier.fillMaxWidth(),
