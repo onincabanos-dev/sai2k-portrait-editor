@@ -783,7 +783,7 @@ private fun PortraitEditorApp() {
             confirmButton = {
                 androidx.compose.material3.TextButton(onClick = {
                     showReplaceConfirm = false
-                    imagePicker.launch(arrayOf("image/png", "image/jpeg"))
+                    imagePicker.launch("image/*")
                 }) { Text("CONTINUE") }
             },
             dismissButton = {
