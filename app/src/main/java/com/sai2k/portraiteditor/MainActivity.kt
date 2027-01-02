@@ -128,6 +128,21 @@ private fun createImageInFolder(
     } ?: error("Could not open the new image file.")
 }
 
+private class CountingOutputStream(output: java.io.OutputStream) : java.io.FilterOutputStream(output) {
+    var bytesWritten: Long = 0
+        private set
+
+    override fun write(value: Int) {
+        out.write(value)
+        bytesWritten++
+    }
+
+    override fun write(buffer: ByteArray, offset: Int, length: Int) {
+        out.write(buffer, offset, length)
+        bytesWritten += length.toLong()
+    }
+}
+
 private data class DecodedPortrait(val record: PortraitRecord, val bitmap: Bitmap?, val error: String? = null)
 
 class MainActivity : ComponentActivity() {
@@ -269,24 +284,38 @@ private fun PortraitEditorApp() {
                     try {
                         withContext(Dispatchers.IO) {
                             val writeDigest = MessageDigest.getInstance("SHA-256")
-                            context.contentResolver.openOutputStream(destinationUri, "w")?.use { output ->
-                                val checkedOutput = DigestOutputStream(output, writeDigest)
+                            val expectedBytes = source.length()
+                            require(expectedBytes > 0L) { "The selected source CDF is empty." }
+                            val writtenBytes = context.contentResolver.openOutputStream(destinationUri, "w")?.use { output ->
+                                val countedOutput = CountingOutputStream(output)
+                                val checkedOutput = DigestOutputStream(countedOutput, writeDigest)
                                 CdfWriter.writeTo(source, sourceIndex, stagedReplacements, checkedOutput)
                                 checkedOutput.flush()
+                                countedOutput.bytesWritten
                             } ?: error("Android Files could not open the selected destination.")
 
-                            // Read the saved document back from Android Files and verify
-                            // that the stored bytes exactly match the completed CDF stream.
+                            require(writtenBytes == expectedBytes) {
+                                "CDF export size check failed: wrote $writtenBytes bytes, expected $expectedBytes bytes. Please choose another save location."
+                            }
+
+                            // Read the saved document back and verify both its full size and SHA-256.
                             val savedDigest = MessageDigest.getInstance("SHA-256")
+                            var savedBytes = 0L
                             context.contentResolver.openInputStream(destinationUri)?.use { input ->
                                 val buffer = ByteArray(64 * 1024)
                                 while (true) {
                                     val count = input.read(buffer)
                                     if (count < 0) break
-                                    if (count > 0) savedDigest.update(buffer, 0, count)
+                                    if (count > 0) {
+                                        savedDigest.update(buffer, 0, count)
+                                        savedBytes += count.toLong()
+                                    }
                                 }
                             } ?: error("Could not reopen the saved CDF for verification.")
 
+                            require(savedBytes == expectedBytes) {
+                                "Saved CDF is incomplete: Android Files returned $savedBytes bytes, expected $expectedBytes bytes. Please export again to a different location."
+                            }
                             require(writeDigest.digest().contentEquals(savedDigest.digest())) {
                                 "Saved file verification failed: the file read back from Android Files does not match the exported data. Please export again to a different location."
                             }
