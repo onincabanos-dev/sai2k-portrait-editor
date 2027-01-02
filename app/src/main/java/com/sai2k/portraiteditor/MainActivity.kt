@@ -1,3 +1,4 @@
+// Build retry marker: keep source behavior unchanged.
 package com.sai2k.portraiteditor
 
 import android.net.Uri
