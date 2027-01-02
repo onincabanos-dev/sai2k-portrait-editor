@@ -2,7 +2,6 @@ package com.sai2k.portraiteditor
 
 import android.net.Uri
 import android.provider.DocumentsContract
-import android.provider.OpenableColumns
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.os.Bundle
@@ -56,6 +55,12 @@ import java.security.MessageDigest
 import java.security.DigestOutputStream
 import java.io.File
 import java.io.FileOutputStream
+
+private data class ReplacementHistoryEntry(
+    val playerCode: String,
+    val before: Bitmap?,
+    val after: Bitmap
+)
 
 private val AppBackground = Color(0xFF070B13)
 private val NavyPanel = Color(0xFF101A2A)
@@ -168,7 +173,6 @@ private fun PortraitEditorApp() {
     var selectedPortrait by remember { mutableStateOf<DecodedPortrait?>(null) }
     var scanning by remember { mutableStateOf(false) }
     var exporting by remember { mutableStateOf(false) }
-    var batchImporting by remember { mutableStateOf(false) }
     var pendingPngExport by remember { mutableStateOf<Bitmap?>(null) }
     var showSettings by remember { mutableStateOf(false) }
     var showExportConfirm by remember { mutableStateOf(false) }
@@ -249,6 +253,8 @@ private fun PortraitEditorApp() {
     }
     var replacementTargetCode by remember { mutableStateOf<String?>(null) }
     val replacementBitmaps = remember { mutableStateMapOf<String, Bitmap>() }
+    val undoHistory = remember { mutableStateListOf<ReplacementHistoryEntry>() }
+    val redoHistory = remember { mutableStateListOf<ReplacementHistoryEntry>() }
     val scope = rememberCoroutineScope()
 
 
@@ -445,68 +451,18 @@ private fun PortraitEditorApp() {
                         require(sourceBitmap.width > 0 && sourceBitmap.height > 0) { "Image dimensions are invalid." }
                         createProcessedReplacement(sourceBitmap, imageFit, replacementQuality)
                     }
+                    val previous = replacementBitmaps[targetCode]?.copy(Bitmap.Config.ARGB_8888, false)
+                    val next = resized.copy(Bitmap.Config.ARGB_8888, false)
+                    undoHistory.add(ReplacementHistoryEntry(targetCode, previous, next))
+                    if (undoHistory.size > 30) {
+                        undoHistory.removeAt(0).let { it.before?.recycle(); it.after.recycle() }
+                    }
+                    redoHistory.forEach { it.before?.recycle(); it.after.recycle() }
+                    redoHistory.clear()
                     replacementBitmaps[targetCode] = resized
                     status = "Replacement preview ready for player $targetCode (256 × 256 · $imageFit · $replacementQuality filter). Original CDF is unchanged; this is not exported yet."
                 } catch (error: Exception) {
                     status = "Image import failed: ${error.message ?: "Unknown error"}"
-                }
-            }
-        }
-    }
-
-    val batchImagePicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenMultipleDocuments()
-    ) { uris: List<Uri> ->
-        val sourceIndex = index
-        if (uris.isNotEmpty()) {
-            if (sourceIndex == null) {
-                status = "Open and scan PORTRAIT.CDF before batch importing."
-            } else {
-                scope.launch {
-                    batchImporting = true
-                    status = "Matching ${uris.size} selected image(s) to player codes…"
-                    var imported = 0
-                    var unmatched = 0
-                    var failed = 0
-                    try {
-                        val results = withContext(Dispatchers.IO) {
-                            uris.map { uri ->
-                                try {
-                                    val fileName = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
-                                        if (cursor.moveToFirst()) cursor.getString(0) else null
-                                    } ?: uri.lastPathSegment?.substringAfterLast('/')
-                                    val playerCode = fileName?.substringBeforeLast('.', fileName)?.trim()
-                                    if (playerCode.isNullOrBlank() || playerCode.any { !it.isDigit() } || sourceIndex.portraits.none { it.playerCode == playerCode }) {
-                                        Triple(null, null, "unmatched")
-                                    } else {
-                                        val bitmap = context.contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
-                                            ?: error("Could not decode $fileName")
-                                        require(bitmap.width > 0 && bitmap.height > 0) { "Invalid image dimensions: $fileName" }
-                                        Triple(playerCode, createProcessedReplacement(bitmap, imageFit, replacementQuality), "imported")
-                                    }
-                                } catch (error: Exception) {
-                                    Triple(null, null, "failed")
-                                }
-                            }
-                        }
-                        results.forEach { (code, bitmap, result) ->
-                            when (result) {
-                                "imported" -> {
-                                    if (code != null && bitmap != null) {
-                                        replacementBitmaps.put(code, bitmap)?.let { old -> if (!old.isRecycled) old.recycle() }
-                                        imported++
-                                    }
-                                }
-                                "unmatched" -> unmatched++
-                                else -> failed++
-                            }
-                        }
-                        status = "BATCH IMPORT COMPLETE · $imported imported · $unmatched unmatched · $failed failed. Matched images are staged; export the CDF to save changes."
-                    } catch (error: Exception) {
-                        status = "Batch import failed: ${error.message ?: "Unknown error"}"
-                    } finally {
-                        batchImporting = false
-                    }
                 }
             }
         }
@@ -986,15 +942,30 @@ private fun PortraitEditorApp() {
                                 }
                             }
                         }
-                        Button(
-                            onClick = { batchImagePicker.launch(arrayOf("image/png", "image/jpeg")) },
-                            enabled = currentIndex != null && !batchImporting && !exporting,
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.buttonColors(containerColor = themeRaised)
-                        ) {
-                            Text(if (batchImporting) "BATCH IMPORTING…" else "BATCH IMPORT PORTRAITS", color = themeText, style = MaterialTheme.typography.labelMedium)
+                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedButton(
+                                onClick = {
+                                    val entry = undoHistory.removeAt(undoHistory.lastIndex)
+                                    replacementBitmaps.remove(entry.playerCode)?.let { if (!it.isRecycled) it.recycle() }
+                                    entry.before?.let { replacementBitmaps[entry.playerCode] = it.copy(Bitmap.Config.ARGB_8888, false) }
+                                    redoHistory.add(entry)
+                                    status = "Undo complete for player ${entry.playerCode}."
+                                },
+                                enabled = undoHistory.isNotEmpty() && !exporting,
+                                modifier = Modifier.weight(1f)
+                            ) { Text("↶ UNDO") }
+                            OutlinedButton(
+                                onClick = {
+                                    val entry = redoHistory.removeAt(redoHistory.lastIndex)
+                                    replacementBitmaps.remove(entry.playerCode)?.let { if (!it.isRecycled) it.recycle() }
+                                    replacementBitmaps[entry.playerCode] = entry.after.copy(Bitmap.Config.ARGB_8888, false)
+                                    undoHistory.add(entry)
+                                    status = "Redo complete for player ${entry.playerCode}."
+                                },
+                                enabled = redoHistory.isNotEmpty() && !exporting,
+                                modifier = Modifier.weight(1f)
+                            ) { Text("↷ REDO") }
                         }
-                        Text("Select multiple PNG/JPG files named with their exact player code (example: 203.png). Unmatched filenames are skipped.", color = themeMuted, style = MaterialTheme.typography.bodySmall)
                         OutlinedTextField(
                             value = search,
                             onValueChange = { search = it.filter(Char::isDigit).take(4); currentPage = 0 },
