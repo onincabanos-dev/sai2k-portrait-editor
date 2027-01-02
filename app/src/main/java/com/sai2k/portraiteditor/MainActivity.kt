@@ -199,6 +199,16 @@ private fun PortraitEditorApp() {
         "Sunset Orange" -> Color(0xFF1C120D)
         "Emerald Green" -> Color(0xFF071A15)
         "Rose Pink" -> Color(0xFF1B1018)
+        "Toxic Slime" -> Color(0xFF0C1608)
+        "Holographic" -> Color(0xFF10101C)
+        "Nebula" -> Color(0xFF100D24)
+        "Glitch Matrix" -> Color(0xFF07140D)
+        "Sakura Night" -> Color(0xFF211321)
+        "Lava Core" -> Color(0xFF1C1009)
+        "Digital Ice" -> Color(0xFF0B1B22)
+        "Stealth Ops" -> Color(0xFF171B12)
+        "Electric Lemon" -> Color(0xFF191B08)
+        "Aurora Borealis" -> Color(0xFF081C20)
         else -> AppBackground
     }
     val themePanel = when (selectedTheme) {
@@ -211,6 +221,16 @@ private fun PortraitEditorApp() {
         "Sunset Orange" -> Color(0xFF2B1B12)
         "Emerald Green" -> Color(0xFF102A21)
         "Rose Pink" -> Color(0xFF2B1925)
+        "Toxic Slime" -> Color(0xFF17250D)
+        "Holographic" -> Color(0xFF1C1B2C)
+        "Nebula" -> Color(0xFF21183D)
+        "Glitch Matrix" -> Color(0xFF102719)
+        "Sakura Night" -> Color(0xFF382039)
+        "Lava Core" -> Color(0xFF321B0E)
+        "Digital Ice" -> Color(0xFF122D38)
+        "Stealth Ops" -> Color(0xFF293021)
+        "Electric Lemon" -> Color(0xFF30320E)
+        "Aurora Borealis" -> Color(0xFF10353A)
         else -> NavyPanel
     }
     val themeRaised = when (selectedTheme) {
@@ -223,6 +243,16 @@ private fun PortraitEditorApp() {
         "Sunset Orange" -> Color(0xFF43291A)
         "Emerald Green" -> Color(0xFF194033)
         "Rose Pink" -> Color(0xFF43263A)
+        "Toxic Slime" -> Color(0xFF263A12)
+        "Holographic" -> Color(0xFF30253D)
+        "Nebula" -> Color(0xFF35275A)
+        "Glitch Matrix" -> Color(0xFF19452A)
+        "Sakura Night" -> Color(0xFF56304F)
+        "Lava Core" -> Color(0xFF512713)
+        "Digital Ice" -> Color(0xFF1B4655)
+        "Stealth Ops" -> Color(0xFF3C472D)
+        "Electric Lemon" -> Color(0xFF4B4D16)
+        "Aurora Borealis" -> Color(0xFF1B5054)
         else -> NavyPanelRaised
     }
     val themeAccent = when (selectedTheme) {
@@ -235,6 +265,16 @@ private fun PortraitEditorApp() {
         "Sunset Orange" -> Color(0xFFFFA45B)
         "Emerald Green" -> Color(0xFF55D6A5)
         "Rose Pink" -> Color(0xFFFF8FC7)
+        "Toxic Slime" -> Color(0xFFB7F34A)
+        "Holographic" -> Color(0xFF62E8F5)
+        "Nebula" -> Color(0xFFB69CFF)
+        "Glitch Matrix" -> Color(0xFF5CFF91)
+        "Sakura Night" -> Color(0xFFFFA9D6)
+        "Lava Core" -> Color(0xFFFF9B45)
+        "Digital Ice" -> Color(0xFF79E5FF)
+        "Stealth Ops" -> Color(0xFFB4C77A)
+        "Electric Lemon" -> Color(0xFFE9F34B)
+        "Aurora Borealis" -> Color(0xFF63E8B7)
         else -> BlueAccent
     }
     val themeText = if (selectedTheme == "White") Color(0xFF111827) else MainText
@@ -719,7 +759,7 @@ private fun PortraitEditorApp() {
                     )
                     Text("APPEARANCE", color = themeAccent, style = MaterialTheme.typography.labelMedium)
                     Text("Choose app theme", color = themeText, style = MaterialTheme.typography.bodyMedium)
-                    listOf("Blue", "Dark", "White", "Navy Blue", "Purple", "Red", "AMOLED Black", "Sunset Orange", "Emerald Green", "Rose Pink").chunked(3).forEach { themeRow ->
+                    listOf("Blue", "Dark", "White", "Navy Blue", "Purple", "Red", "AMOLED Black", "Sunset Orange", "Emerald Green", "Rose Pink", "Toxic Slime", "Holographic", "Nebula", "Glitch Matrix", "Sakura Night", "Lava Core", "Digital Ice", "Stealth Ops", "Electric Lemon", "Aurora Borealis").chunked(2).forEach { themeRow ->
                         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             themeRow.forEach { option ->
                                 Button(
@@ -734,7 +774,7 @@ private fun PortraitEditorApp() {
                                     )
                                 }
                             }
-                            repeat(3 - themeRow.size) { Spacer(Modifier.weight(1f)) }
+                            repeat(2 - themeRow.size) { Spacer(Modifier.weight(1f)) }
                         }
                     }
                     Text("Current theme: $selectedTheme", color = themeMuted, style = MaterialTheme.typography.bodySmall)
