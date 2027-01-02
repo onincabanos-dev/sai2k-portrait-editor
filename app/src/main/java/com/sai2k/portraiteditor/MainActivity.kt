@@ -594,8 +594,9 @@ private fun PortraitEditorApp() {
                 // Restore the imported player's preview after the page is decoded again.
                 replacementTargetCode?.let { pendingCode ->
                     decoded.firstOrNull { it.record.playerCode == pendingCode }?.let { restored ->
+                        // Keep the pending target until the picker callback finishes.
+                        // The callback clears it only after the replacement bitmap is staged.
                         selectedPortrait = restored
-                        replacementTargetCode = null
                     }
                 }
                 status = "Page ${safePage + 1} preview decode complete. Original CDF remains unchanged."
