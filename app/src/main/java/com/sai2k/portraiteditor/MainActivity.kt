@@ -151,6 +151,15 @@ private class CountingOutputStream(output: java.io.OutputStream) : java.io.Filte
     }
 }
 
+private fun formatFileSize(bytes: Long): String {
+    if (bytes < 1024L) return "$bytes B"
+    val kb = bytes / 1024.0
+    if (kb < 1024.0) return String.format(java.util.Locale.US, "%.2f KB", kb)
+    val mb = kb / 1024.0
+    if (mb < 1024.0) return String.format(java.util.Locale.US, "%.2f MB", mb)
+    return String.format(java.util.Locale.US, "%.2f GB", mb / 1024.0)
+}
+
 private data class DecodedPortrait(val record: PortraitRecord, val bitmap: Bitmap?, val error: String? = null)
 
 class MainActivity : ComponentActivity() {
@@ -335,44 +344,62 @@ private fun PortraitEditorApp() {
                     status = "Rebuilding CDF and saving to the selected location…"
                     try {
                         withContext(Dispatchers.IO) {
-                            val writeDigest = MessageDigest.getInstance("SHA-256")
                             val expectedBytes = source.length()
                             require(expectedBytes > 0L) { "The selected source CDF is empty." }
-                            val writtenBytes = context.contentResolver.openOutputStream(destinationUri, "w")?.use { output ->
-                                val countedOutput = CountingOutputStream(output)
-                                val checkedOutput = DigestOutputStream(countedOutput, writeDigest)
-                                CdfWriter.writeTo(source, sourceIndex, stagedReplacements, checkedOutput)
-                                checkedOutput.flush()
-                                countedOutput.bytesWritten
-                            } ?: error("Android Files could not open the selected destination.")
 
-                            require(writtenBytes == expectedBytes) {
-                                "CDF export size check failed: wrote $writtenBytes bytes, expected $expectedBytes bytes. Please choose another save location."
-                            }
-
-                            // Read the saved document back and verify both its full size and SHA-256.
-                            val savedDigest = MessageDigest.getInstance("SHA-256")
-                            var savedBytes = 0L
-                            context.contentResolver.openInputStream(destinationUri)?.use { input ->
-                                val buffer = ByteArray(64 * 1024)
-                                while (true) {
-                                    val count = input.read(buffer)
-                                    if (count < 0) break
-                                    if (count > 0) {
-                                        savedDigest.update(buffer, 0, count)
-                                        savedBytes += count.toLong()
-                                    }
+                            // Build and validate the complete CDF in app-private temporary
+                            // storage first. Never stream a half-built CDF straight into
+                            // Android Files: a late compression/record error can otherwise
+                            // leave a misleading 0 B or partial 8 MB output behind.
+                            val stagedFile = File(context.cacheDir, "portrait_export_${System.currentTimeMillis()}.cdf")
+                            try {
+                                val writeDigest = MessageDigest.getInstance("SHA-256")
+                                val stagedBytes = FileOutputStream(stagedFile).use { output ->
+                                    val countedOutput = CountingOutputStream(output)
+                                    val checkedOutput = DigestOutputStream(countedOutput, writeDigest)
+                                    CdfWriter.writeTo(source, sourceIndex, stagedReplacements, checkedOutput)
+                                    checkedOutput.flush()
+                                    countedOutput.bytesWritten
                                 }
-                            } ?: error("Could not reopen the saved CDF for verification.")
+                                require(stagedBytes > 0L && stagedFile.length() == stagedBytes) {
+                                    "Temporary CDF build is incomplete: ${stagedFile.length()} bytes were written."
+                                }
+                                require(stagedBytes == expectedBytes) {
+                                    "CDF rebuild size mismatch: wrote $stagedBytes bytes, expected $expectedBytes bytes. No incomplete file was exported."
+                                }
 
-                            require(savedBytes == expectedBytes) {
-                                "Saved CDF is incomplete: Android Files returned $savedBytes bytes, expected $expectedBytes bytes. Please export again to a different location."
-                            }
-                            require(writeDigest.digest().contentEquals(savedDigest.digest())) {
-                                "Saved file verification failed: the file read back from Android Files does not match the exported data. Please export again to a different location."
+                                // Only copy a fully-built file to the user-selected document.
+                                context.contentResolver.openOutputStream(destinationUri, "wt")?.use { output ->
+                                    stagedFile.inputStream().use { input -> input.copyTo(output, 64 * 1024) }
+                                    output.flush()
+                                } ?: error("Android Files could not open the selected destination.")
+
+                                // Verify the actual document, not just the temporary file.
+                                val savedDigest = MessageDigest.getInstance("SHA-256")
+                                var savedBytes = 0L
+                                context.contentResolver.openInputStream(destinationUri)?.use { input ->
+                                    val buffer = ByteArray(64 * 1024)
+                                    while (true) {
+                                        val count = input.read(buffer)
+                                        if (count < 0) break
+                                        if (count > 0) {
+                                            savedDigest.update(buffer, 0, count)
+                                            savedBytes += count.toLong()
+                                        }
+                                    }
+                                } ?: error("Could not reopen the saved CDF for verification.")
+
+                                require(savedBytes == stagedBytes) {
+                                    "Saved CDF is incomplete: Android Files returned $savedBytes bytes, expected $stagedBytes bytes."
+                                }
+                                require(writeDigest.digest().contentEquals(savedDigest.digest())) {
+                                    "Saved file verification failed: the saved document does not match the rebuilt CDF."
+                                }
+                            } finally {
+                                stagedFile.delete()
                             }
                         }
-                        status = "PORTRAIT.CDF SAVED · VERIFIED"
+                        status = "PORTRAIT.CDF SAVED · VERIFIED · ${formatFileSize(source.length())}"
                     } catch (error: Exception) {
                         status = "Save failed: ${error.message ?: "Unknown error"}. Original CDF remains untouched."
                     } finally {
