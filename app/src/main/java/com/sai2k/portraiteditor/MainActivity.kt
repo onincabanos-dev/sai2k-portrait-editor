@@ -537,14 +537,22 @@ private fun PortraitEditorApp() {
                     redoHistory.clear()
                     replacementBitmaps[targetCode] = resized
                     oldCurrent?.takeIf { !it.isRecycled }?.recycle()
-                    // Rebind the preview to the currently decoded original portrait.
-                    // This restores the BEFORE / AFTER comparison if Android recreated
-                    // the activity while the document picker was open.
-                    decodedPage.firstOrNull { it.record.playerCode == targetCode }?.let {
-                        selectedPortrait = it
-                        replacementTargetCode = null
+                    // Always reopen the target preview after import. The page list can be
+                    // temporarily empty when Android returns from the external picker or
+                    // recreates the Activity, so decode the original target directly as a
+                    // fallback instead of silently leaving the user on the gallery.
+                    val restoredPortrait = decodedPage.firstOrNull {
+                        it.record.playerCode == targetCode
+                    } ?: withContext(Dispatchers.IO) {
+                        val sourceFile = cdfFile ?: error("The source CDF is no longer available. Reopen PORTRAIT.CDF and try again.")
+                        val targetRecord = index?.portraits?.firstOrNull {
+                            it.playerCode == targetCode
+                        } ?: error("Player $targetCode was not found in the current CDF index.")
+                        DecodedPortrait(targetRecord, PortraitTextureDecoder.decode(sourceFile, targetRecord))
                     }
-                    status = "Replacement preview ready for player $targetCode (256 × 256 · $imageFit · $replacementQuality filter). Original CDF is unchanged; this is not exported yet."
+                    selectedPortrait = restoredPortrait
+                    replacementTargetCode = null
+                    status = "Replacement preview ready for player $targetCode. BEFORE / AFTER comparison is active; export the edited CDF to apply it to the game."
                 } catch (error: Exception) {
                     status = "Image import failed: ${error.message ?: "Unknown error"}"
                 }
